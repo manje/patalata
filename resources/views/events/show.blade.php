@@ -70,8 +70,8 @@
                     </div>
 
 
-                    <input type="hidden" id="latitude" name="latitude" value="{{ $event->coordinates->latitude }}">
-                    <input type="hidden" id="longitude" name="longitude" value="{{ $event->coordinates->longitude }}">
+                    <input type="hidden" id="latitude" name="latitude" value="{{ $event->coordinates ? $event->coordinates->getLat() : '' }}">
+                    <input type="hidden" id="longitude" name="longitude" value="{{ $event->coordinates ? $event->coordinates->getLng() : '' }}">
                     <input type="hidden" id="mapzoom" name="mapzoom" value="14">
                     @vite(['resources/js/map.js'])
 

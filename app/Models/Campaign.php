@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use phpseclib3\Crypt\RSA;
 use App\Traits\ModelFedi;
-use App\Model\Memeber;
+use App\Models\Member;
 use Storage;
 
 class Campaign extends Model

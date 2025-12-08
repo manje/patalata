@@ -54,7 +54,7 @@ class Article extends Model
                 $article->slug = $user->slug."_";
             }
             $article->slug .= Str::slug($article->name);
-            if (strlen($article->slug)>50) $article->slug=substr($slug,0,50);
+            if (strlen($article->slug)>50) $article->slug=substr($article->slug,0,50);
             if (self::where('slug', $article->slug)->exists()) 
                 $article->slug .= '_'.Str::random(2);
             while (self::where('slug', $article->slug)->exists()) $article->slug .= Str::random(2);

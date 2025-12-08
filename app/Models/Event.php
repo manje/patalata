@@ -69,7 +69,7 @@ class Event extends Model
             }
             $event->slug.='event_';
             $event->slug .= Str::slug($event->name);
-            if (strlen($event->slug)>60) $event->slug=substr($slug,0,60);
+            if (strlen($event->slug)>60) $event->slug=substr($event->slug,0,60);
             if (self::where('slug', $event->slug)->exists()) 
                 $event->slug .= '_'.Str::random(2);
             while (self::where('slug', $event->slug)->exists()) $event->slug .= Str::random(2);

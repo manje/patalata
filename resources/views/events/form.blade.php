@@ -73,7 +73,7 @@
 </div>
 
 <div class="mb-4">
-    <x-label for="location_addressRegion" value="{{ __('Regió0n') }}" />
+    <x-label for="location_addressRegion" value="{{ __('Región') }}" />
     <x-input id="location_addressRegion" class="block mt-1 w-full" type="text" name="location_addressRegion" value="{{ old('location_addressRegion', $event->location_addressRegion) }}" />
 </div>
 
