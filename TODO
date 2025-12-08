@@ -1,5 +1,4 @@
 Rehacer Denuncias
-Responder
 Notas privadas
 Imagen/banner superior en perfiles de usuario/teams
 Bio en perfil de usuarios
@@ -21,3 +20,4 @@ Foros de discusión privados dentro de equipos
 Foros de discusión públicos dentro de localidades
 Meter los ficheros de la carpeta jsonldsignature dentro de app, y que funcione igual
 Procesar Delete de un actor para borrar seguidos y seguidores, members, likes, posts en timeline, etc.
+Migración de cuenta entre instancias

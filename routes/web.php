@@ -102,10 +102,12 @@ Route::get('/ap/users/{slug}/members', [ActivityPubUserController::class, 'membe
 
 Use App\Http\Controllers\FediversoController;
 
-Route::get('/fedi', [FediversoController::class, 'index'])->name('fediverso.index'); // Formulario para crear un nuevo post
-Route::get('/@{slug}', [FediversoController::class, 'profile'])->where('slug', '.*')->name('fediverso.profile');
-Route::get('/capaign/@{slug}', [CampaignController::class, 'show'])->where('slug', '.*')->name('campaign.show');
-Route::get('/.well-known/webfinger', [ActivityPubUserController::class, 'webFinger'])
-    ->name('activitypub.webfinger');
+Route::middleware(['auth'])->group(function () {
+    Route::get('/fedi', [FediversoController::class, 'index'])->name('fediverso.index');
+    Route::get('/@{slug}', [FediversoController::class, 'profile'])->where('slug', '.*')->name('fediverso.profile');
+    Route::get('/capaign/@{slug}', [CampaignController::class, 'show'])->where('slug', '.*')->name('campaign.show');
+});
+
+Route::get('/.well-known/webfinger', [ActivityPubUserController::class, 'webFinger'])->name('activitypub.webfinger');
 
 
