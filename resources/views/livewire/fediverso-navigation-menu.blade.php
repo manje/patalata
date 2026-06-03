@@ -28,6 +28,15 @@
             </a>
         </li>
         <li>
+            <a href="{{ route('fediverso.invitaciones') }}" class="flex items-center">
+                <i class="fa-solid fa-envelope mr-2"></i>
+                Invitaciones
+                @if ($this->invitacionesPendientes > 0)
+                    <span class="badge badge-primary ml-2">{{ $this->invitacionesPendientes }}</span>
+                @endif
+            </a>
+        </li>
+        <li>
             <a href="/{{'@'}}{{ $identidad->slug }}" class="flex items-center">
                 @if (isset($identidad->GetActivity()['icon']))
                 <img src="{{ $identidad->GetActivity()['icon']['url'] }}" class="w-6 h-6 rounded-full   ">

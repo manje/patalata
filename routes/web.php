@@ -104,6 +104,9 @@ Use App\Http\Controllers\FediversoController;
 
 Route::middleware(['auth'])->group(function () {
     Route::get('/fedi', [FediversoController::class, 'index'])->name('fediverso.index');
+    Route::get('/fedi/invitaciones', function () {
+        return view('fediverso.invitaciones');
+    })->name('fediverso.invitaciones');
     Route::get('/@{slug}', [FediversoController::class, 'profile'])->where('slug', '.*')->name('fediverso.profile');
     Route::get('/capaign/@{slug}', [CampaignController::class, 'show'])->where('slug', '.*')->name('campaign.show');
 });

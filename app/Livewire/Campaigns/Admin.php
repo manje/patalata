@@ -16,12 +16,12 @@ class Admin extends Component
     public function mount($campaign)
     {
         $this->campaign=$campaign;
-        $this->ap=new ActivityPub(ActivityPub::GetIdentidad());
     }
 
     public function updatedBusca()
     {
-        $this->invitado=ActivityPub::GetActorByUsername($this->busca);
+        $ap=new ActivityPub(ActivityPub::GetIdentidad());
+        $this->invitado=$ap->GetActorByUsername($this->busca);
     }
 
     public function PrevenirAdmin($actor,$rol)
@@ -67,17 +67,17 @@ class Admin extends Component
     {
         $miembros=Member::where('actor',$this->campaign['id'])->orderByDesc('id')->get();
         $list=['admin'=>[],'editor'=>[],'Join'=>[],'Invite'=>[]];
-        foreach ($miembros as $m)
+        foreach ($miembros as $miembro)
         {
-            $k=$m->status;
-            $c=$m->created_at;
+            $k=$miembro->status;
+            $c=$miembro->created_at;
             
             $ap=new ActivityPub( Auth()->user() );
-            $m=$ap->GetActorByUrl( Auth()->user());
-            if ($m)
+            $actor=$ap->GetActorByUrl($miembro->object);
+            if ($actor)
             {
-                $m['created_at']=$c;
-                $list[$k][]=$m;
+                $actor['created_at']=$c;
+                $list[$k][]=$actor;
             }
         }
         return view('livewire.campaigns.admin',[

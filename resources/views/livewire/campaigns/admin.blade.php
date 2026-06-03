@@ -47,25 +47,35 @@
         </div>
         <div class="w-full border-x">
             <h2 class="font-bold p-2 text-xl border-y">Invitaciones</h2>
-            <x-input name=busca  wire:model.live.debounce.500ms="busca" id="busca" class="w-full" Placeholder="user@instancia"/>
-            <span wire:target="Buscar" wire:loading.delay class="loading loading-ring loading-md"></span>
-            <div wire:target="Buscar" wire:loading.remove>
-                @if ($invitado)
-                    <div class="m-2"><x-fediverso.actor :actor="$invitado" /></div>
-                    <div class='text-right p-2 border-b'>
-                        <button wire:click="Invitar('{{ $invitado['id'] }}')" class='btn btn-xs btn-primary'>Invitar</button>
-                    </div>
+            <div class="p-2 bg-base-200">
+                <p class="text-sm mb-2">Buscar usuario para invitar:</p>
+                <x-input name=busca  wire:model.live.debounce.500ms="busca" id="busca" class="w-full" Placeholder="user@instancia"/>
+                <span wire:target="Buscar" wire:loading.delay class="loading loading-ring loading-md"></span>
+                <div wire:target="Buscar" wire:loading.remove>
+                    @if ($invitado)
+                        <div class="m-2"><x-fediverso.actor :actor="$invitado" /></div>
+                        <div class='text-right p-2 border-b'>
+                            <button wire:click="Invitar('{{ $invitado['id'] }}')" class='btn btn-xs btn-primary'>Invitar</button>
+                        </div>
+                    @endif
+                </div>
+            </div>
+            <div class="p-2">
+                <p class="text-sm font-semibold mb-2">Invitaciones pendientes:</p>
+                @if (count($list['Invite']) == 0)
+                    <p class="text-sm text-gray-500 italic">No hay invitaciones pendientes</p>
+                @else
+                    @foreach ($list['Invite'] as $m)
+                        <div class="border-b">
+                            <div class="m-2"><x-fediverso.actor :actor="$m" /></div>
+                            <div class='text-right p-2 flex flex-items'>
+                                <div class='w-full text-left text-xs'>Invitado {{ $m['created_at']->diffForHumans() }}</div>
+                                <div><button wire:click="BorrarMiembro('{{ $m['id'] }}')" class='btn btn-xs btn-error'>Cancelar invitación</button></div>
+                            </div>
+                        </div>
+                    @endforeach
                 @endif
             </div>
-            @foreach ($list['Invite'] as $m)
-                <div class="border-b">
-                    <div class="m-2"><x-fediverso.actor :actor="$m" /></div>
-                    <div class='text-right p-2 flex flex-items'>
-                        <div class='w-full text-left text-xs'>{{ $m['created_at']->diffForHumans() }}</div>
-                        <div><button wire:click="BorrarMiembro('{{ $m['id'] }}')" class='btn btn-xs btn-primary'>Borrar</button></div>
-                    </div>
-                </div>
-            @endforeach
         </div>
     </div>
 </div>

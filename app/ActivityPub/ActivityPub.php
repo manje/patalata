@@ -756,11 +756,87 @@ class ActivityPub
                 ]);
                 return response()->json(['message' => 'OK'],200);
             case 'Add':
-            case 'Remove':
-                // Aqui habría que tratar colecciones sincronizadas, pero eso todavía no lo tenemos implementado
-                // Pero si que se tratará aquí de sincronizar los members y attributedTo de las campañas
+                // Sincronizar miembros de campañas
+                if (isset($activity['target']))
+                {
+                    // Verificar si el target es una colección de members
+                    if (strpos($activity['target'], '/members') !== false)
+                    {
+                        // Extraer el slug de la campaña del actor
+                        $campaignSlug = basename($activity['actor']);
+                        $campaign = \App\Models\Campaign::where('slug', $campaignSlug)->first();
+                        
+                        if ($campaign)
+                        {
+                            // Verificar que el usuario actual es admin de esta campaña
+                            $isAdmin = \App\Models\Member::where('actor', $campaign->GetActivity()['id'])
+                                ->where('object', $this->user->GetActivity()['id'])
+                                ->where('status', 'admin')
+                                ->exists();
+                            
+                            if ($isAdmin)
+                            {
+                                // Añadir el miembro si no existe
+                                \App\Models\Member::firstOrCreate([
+                                    'actor' => $activity['actor'],
+                                    'object' => $activity['object'],
+                                ], [
+                                    'status' => 'editor' // Por defecto editor, se puede ajustar
+                                ]);
+                                
+                                Log::info("Miembro añadido a campaña: {$activity['object']} -> {$activity['actor']}");
+                                return response()->json(['message' => 'Member added'],200);
+                            }
+                            else
+                            {
+                                Log::warning("Usuario no autorizado para recibir Add de members");
+                                return response()->json(['error' => 'Unauthorized'],403);
+                            }
+                        }
+                    }
+                }
                 Log::info(print_r($activity,1));
-                Log::info($activity['type']." ".$activity['target']." a la colección ".$activity['object']);
+                Log::info($activity['type']." ".$activity['object']." a la colección ".$activity['target']);
+                return response()->json(['message' => 'OK'],200);
+            case 'Remove':
+                // Sincronizar eliminación de miembros de campañas
+                if (isset($activity['target']))
+                {
+                    // Verificar si el target es una colección de members
+                    if (strpos($activity['target'], '/members') !== false)
+                    {
+                        // Extraer el slug de la campaña del actor
+                        $campaignSlug = basename($activity['actor']);
+                        $campaign = \App\Models\Campaign::where('slug', $campaignSlug)->first();
+                        
+                        if ($campaign)
+                        {
+                            // Verificar que el usuario actual es admin de esta campaña
+                            $isAdmin = \App\Models\Member::where('actor', $campaign->GetActivity()['id'])
+                                ->where('object', $this->user->GetActivity()['id'])
+                                ->where('status', 'admin')
+                                ->exists();
+                            
+                            if ($isAdmin)
+                            {
+                                // Eliminar el miembro
+                                \App\Models\Member::where('actor', $activity['actor'])
+                                    ->where('object', $activity['object'])
+                                    ->delete();
+                                
+                                Log::info("Miembro eliminado de campaña: {$activity['object']} <- {$activity['actor']}");
+                                return response()->json(['message' => 'Member removed'],200);
+                            }
+                            else
+                            {
+                                Log::warning("Usuario no autorizado para recibir Remove de members");
+                                return response()->json(['error' => 'Unauthorized'],403);
+                            }
+                        }
+                    }
+                }
+                Log::info(print_r($activity,1));
+                Log::info($activity['type']." ".$activity['object']." de la colección ".$activity['target']);
                 return response()->json(['message' => 'OK'],200);
             case 'Dislike':
                 Log::info("inbox dislike (pendiente de implementear)");

@@ -110,7 +110,7 @@ trait ModelFedi
                             ];
                             $user=explode("/", $model->object);
                             $user=ActivityPub::GetIdentidadBySlug(array_pop($user));
-                            Queue::push(new EnviarActividadToActor($user,$this->actor,$activity));
+                            Queue::push(new EnviarActividadToActor($user,$model->actor,$activity));
                         }
                     }
                     if ($model->status=='Invite')
@@ -128,6 +128,36 @@ trait ModelFedi
                             $user=explode("/", $model->actor);
                             $user=ActivityPub::GetIdentidadBySlug(array_pop($user));
                             Queue::push(new EnviarActividadToActor($user,$model->object,$activity));
+                        }
+                    }
+                    
+                    // Si se añade un miembro con status admin o editor, notificar a todos los admins
+                    if (($model->status=='admin') || ($model->status=='editor'))
+                    {
+                        $campaign = \App\Models\Campaign::where('slug', basename($model->actor))->first();
+                        if ($campaign)
+                        {
+                            $admins = $campaign->GetAdmins();
+                            $activity=[
+                                '@context' => 'https://www.w3.org/ns/activitystreams',
+                                'type' => 'Add',
+                                'actor' => $model->actor, // campaña
+                                'object' => $model->object, // equipo añadido
+                                'target' => route('activitypub.members', ['slug' => $campaign->slug])
+                            ];
+                            $user = ActivityPub::GetIdentidadBySlug($campaign->slug);
+                            foreach ($admins as $admin)
+                            {
+                                // No enviar al mismo equipo que se está añadiendo
+                                if ($admin != $model->object)
+                                {
+                                    // Solo enviar a admins en otros hosts
+                                    if (parse_url(config('app.url'), PHP_URL_HOST) != parse_url($admin, PHP_URL_HOST))
+                                    {
+                                        Queue::push(new EnviarActividadToActor($user, $admin, $activity));
+                                    }
+                                }
+                            }
                         }
                     }
 
@@ -217,7 +247,7 @@ trait ModelFedi
                             ];
                             $user=explode("/", $model->object);
                             $user=ActivityPub::GetIdentidadBySlug(array_pop($user));
-                            Queue::push(new EnviarActividadToActor($user,$this->actor,$activity));
+                            Queue::push(new EnviarActividadToActor($user,$model->actor,$activity));
                         }
                     }
                     if ($model->status=='Join')
@@ -237,7 +267,37 @@ trait ModelFedi
                             ];
                             $user=explode("/", $model->actor);
                             $user=ActivityPub::GetIdentidadBySlug(array_pop($user));
-                            Queue::push(new EnviarActividadToActor($user,$this->object,$activity));
+                            Queue::push(new EnviarActividadToActor($user,$model->object,$activity));
+                        }
+                    }
+                    
+                    // Si se elimina un miembro con status admin o editor, notificar a todos los admins
+                    if (($model->status=='admin') || ($model->status=='editor'))
+                    {
+                        $campaign = \App\Models\Campaign::where('slug', basename($model->actor))->first();
+                        if ($campaign)
+                        {
+                            $admins = $campaign->GetAdmins();
+                            $activity=[
+                                '@context' => 'https://www.w3.org/ns/activitystreams',
+                                'type' => 'Remove',
+                                'actor' => $model->actor, // campaña
+                                'object' => $model->object, // equipo eliminado
+                                'target' => route('activitypub.members', ['slug' => $campaign->slug])
+                            ];
+                            $user = ActivityPub::GetIdentidadBySlug($campaign->slug);
+                            foreach ($admins as $admin)
+                            {
+                                // No enviar al mismo equipo que se está eliminando
+                                if ($admin != $model->object)
+                                {
+                                    // Solo enviar a admins en otros hosts
+                                    if (parse_url(config('app.url'), PHP_URL_HOST) != parse_url($admin, PHP_URL_HOST))
+                                    {
+                                        Queue::push(new EnviarActividadToActor($user, $admin, $activity));
+                                    }
+                                }
+                            }
                         }
                     }
                 }

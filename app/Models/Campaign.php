@@ -74,6 +74,16 @@ class Campaign extends Model
         return $rol;
     }
 
+    public function GetAdmins()
+    {
+        // Devuelve array con los IDs de ActivityPub de todos los admins de la campaña
+        $admins = Member::where('actor', $this->GetActivity()['id'])
+            ->where('status', 'admin')
+            ->pluck('object')
+            ->toArray();
+        return $admins;
+    }
+
     // Relación con la table pivote con la tabla categories
     public function categories()
     {
