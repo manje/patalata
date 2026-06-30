@@ -27,7 +27,7 @@ class FileUpload extends Component
     public function updatedImage()
     {
         $this->validate([
-            'image' => 'image|max:10240', // 10MB máximo
+            'image' => 'image|mimes:jpeg,jpg,png,gif,webp|extensions:jpeg,jpg,png,gif,webp|max:10240', // 10MB máximo
         ]);
         $this->tempPath = $this->image->store('tmp_uploads','public');
         \Illuminate\Support\Facades\Log::info('image updated'.print_r($this->tempPath,true));

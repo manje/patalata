@@ -29,7 +29,7 @@ class Create extends Component
 
     protected $rules = [
         'text' => 'required|max:250',
-        'media.*' => 'mimes:jpeg,jpg,png,mp4,mp3|max:10240', // 10MB max
+        'media.*' => 'file|mimes:webp,jpeg,png,jpg,gif,mp4,mp3,wav,ogg,ogv|extensions:webp,jpeg,png,jpg,gif,mp4,mp3,wav,ogg,ogv|max:10240', // 10MB max
     ];
 
     
@@ -37,9 +37,9 @@ class Create extends Component
     {
         $this->validate([
             'text' => 'required|string|max:250',
-            'summary' => 'nullable|string|max:250|required_if:isSensitive,true',
+            'summary' => 'nullable|string|max:250|required_if:sensitive,true',
             'sensitive' => 'boolean',
-            'media.*' => 'mimes:webp,jpeg,png,jpg,gif,mp4,mp3,wav,ogg,ogv|max:10240',
+            'media.*' => 'file|mimes:webp,jpeg,png,jpg,gif,mp4,mp3,wav,ogg,ogv|extensions:webp,jpeg,png,jpg,gif,mp4,mp3,wav,ogg,ogv|max:10240',
         ]);
         $this->isFormSubmitted = true;
         $user=auth()->user();

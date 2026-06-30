@@ -115,9 +115,13 @@ trait ModelFedi
                     }
                     if ($model->status=='Invite')
                     {
-                        Log::info('se crea un Invite');
+                        Log::info('[INVITE-CREATE] Se crea un Invite en la base de datos');
+                        Log::info('[INVITE-CREATE] Actor (campaña): ' . $model->actor);
+                        Log::info('[INVITE-CREATE] Object (equipo): ' . $model->object);
+                        
                         if  ( parse_url(config('app.url'), PHP_URL_HOST) != parse_url($model->object, PHP_URL_HOST))
                         {
+                            Log::info('[INVITE-CREATE] El equipo es remoto, preparando envío de actividad Invite');
                             $activity=[
                                 '@context' => 'https://www.w3.org/ns/activitystreams',
                                 'type' => 'Invite',
@@ -125,9 +129,18 @@ trait ModelFedi
                                 'object' => $model->object, // equipo
                                 'to' => [$model->object]
                             ];
+                            Log::info('[INVITE-CREATE] Actividad preparada: ' . json_encode($activity));
+                            
                             $user=explode("/", $model->actor);
                             $user=ActivityPub::GetIdentidadBySlug(array_pop($user));
+                            Log::info('[INVITE-CREATE] Usuario/Campaña que envía: ' . ($user ? $user->slug : 'NULL'));
+                            
                             Queue::push(new EnviarActividadToActor($user,$model->object,$activity));
+                            Log::info('[INVITE-CREATE] Job EnviarActividadToActor añadido a la cola');
+                        }
+                        else
+                        {
+                            Log::info('[INVITE-CREATE] El equipo es local, no se envía actividad remota');
                         }
                     }
                     
@@ -232,8 +245,13 @@ trait ModelFedi
                 {
                     if ($model->status=='Invite')
                     {
+                        Log::info('[INVITE-REJECT] Se rechaza/elimina un Invite');
+                        Log::info('[INVITE-REJECT] Actor (campaña): ' . $model->actor);
+                        Log::info('[INVITE-REJECT] Object (equipo): ' . $model->object);
+                        
                         if ( parse_url(config('app.url'), PHP_URL_HOST) != parse_url($model->actor, PHP_URL_HOST))
                         {
+                            Log::info('[INVITE-REJECT] La campaña es remota, enviando Reject');
                             $activity=[
                                 '@context' => 'https://www.w3.org/ns/activitystreams',
                                 'type' => 'Reject',
@@ -245,9 +263,18 @@ trait ModelFedi
                                 ],
                                 'to' => [$model->actor]
                             ];
+                            Log::info('[INVITE-REJECT] Actividad Reject preparada: ' . json_encode($activity));
+                            
                             $user=explode("/", $model->object);
                             $user=ActivityPub::GetIdentidadBySlug(array_pop($user));
+                            Log::info('[INVITE-REJECT] Equipo que rechaza: ' . ($user ? $user->slug : 'NULL'));
+                            
                             Queue::push(new EnviarActividadToActor($user,$model->actor,$activity));
+                            Log::info('[INVITE-REJECT] Job EnviarActividadToActor añadido a la cola');
+                        }
+                        else
+                        {
+                            Log::info('[INVITE-REJECT] La campaña es local, no se envía actividad remota');
                         }
                     }
                     if ($model->status=='Join')
@@ -334,8 +361,15 @@ trait ModelFedi
                         {
                             if ($old=='Invite')
                             {
-                                if ( parse_url(config('app.url'), PHP_URL_HOST) != parse_url($model->actor, PHP_URL_HOST))
+                                Log::info('[INVITE-ACCEPT] Cambiando status de Invite a ' . $model->status);
+                                Log::info('[INVITE-ACCEPT] Actor (campaña): ' . $model->actor);
+                                Log::info('[INVITE-ACCEPT] Object (equipo): ' . $model->object);
+                                
+                                // El equipo (object) debe ser local y la campaña (actor) remota
+                                if ( parse_url(config('app.url'), PHP_URL_HOST) == parse_url($model->object, PHP_URL_HOST) &&
+                                     parse_url(config('app.url'), PHP_URL_HOST) != parse_url($model->actor, PHP_URL_HOST))
                                 {
+                                    Log::info('[INVITE-ACCEPT] El equipo es local y la campaña es remota, enviando Accept');
                                     $activity=[
                                         '@context' => 'https://www.w3.org/ns/activitystreams',
                                         'type' => 'Accept',
@@ -347,9 +381,18 @@ trait ModelFedi
                                         ],
                                         'to' => [$model->actor]
                                     ];
+                                    Log::info('[INVITE-ACCEPT] Actividad Accept preparada: ' . json_encode($activity));
+                                    
                                     $user=explode("/", $model->object);
                                     $user=ActivityPub::GetIdentidadBySlug(array_pop($user));
-                                    Queue::push(new EnviarActividadToActor($user,$this->actor,$activity));
+                                    Log::info('[INVITE-ACCEPT] Equipo que acepta: ' . ($user ? $user->slug : 'NULL'));
+                                    
+                                    Queue::push(new EnviarActividadToActor($user,$model->actor,$activity));
+                                    Log::info('[INVITE-ACCEPT] Job EnviarActividadToActor añadido a la cola');
+                                }
+                                else
+                                {
+                                    Log::info('[INVITE-ACCEPT] No se cumplen las condiciones para enviar Accept (equipo debe ser local y campaña remota)');
                                 }
                             }
                             if ($old=='Join')

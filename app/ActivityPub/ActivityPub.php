@@ -550,8 +550,8 @@ class ActivityPub
             else
               $o="";
             
-            Log::info("InBox ".$this->user->slug.": type: $activity[type] | actor: $activity[actor], $o");
             */
+        Log::info("InBox ".$this->user->slug.": type: $activity[type] | actor: $activity[actor]".print_R($activity,1));
         switch($activity['type']) {
             case 'Follow':
                 $url=$activity['actor'];
@@ -601,7 +601,17 @@ class ActivityPub
                         Apfollowing::where('object', $activity['actor'])->where('actor', $this->user->GetActivity()['id'])->update(['accept' => true]);
                         return response()->json(['message' => 'Accept'],202);
                     case 'Invite':
-                        Members::where('object', $activity['actor'])->where('actor', $this->user->GetActivity()['id'])->update(['status' => 'editor']);
+                        Log::info(print_r($activity,1));
+                        Log::info('[INBOX-ACCEPT-INVITE] Recibida actividad Accept de Invite');
+                        Log::info('[INBOX-ACCEPT-INVITE] Actor que acepta: ' . $activity['actor']);
+                        Log::info('[INBOX-ACCEPT-INVITE] Object (Invite original): ' . json_encode($activity['object']));
+                        Log::info('[INBOX-ACCEPT-INVITE] Usuario receptor (inbox): ' . $this->user->slug);
+                        
+                        $updated = Member::where('object', $activity['actor'])
+                            ->where('actor', $this->user->GetActivity()['id'])
+                            ->update(['status' => 'editor']);
+                        
+                        Log::info('[INBOX-ACCEPT-INVITE] Registros actualizados: ' . $updated);
                         return response()->json(['message' => 'Accept'],202);
                     case 'Join':
                         Members::where('actor', $activity['actor'])->where('object', $this->user->GetActivity()['id'])->update(['status' => 'editor']);
@@ -619,7 +629,16 @@ class ActivityPub
                         Apfollowing::where('actor', $activity['actor'])->where('object', $this->user->GetActivity()['id'])->delete();
                         return response()->json(['message' => 'Accept'],202);
                     case 'Invite':
-                        Members::where('object', $activity['actor'])->where('actor', $this->user->GetActivity()['id'])->delete();
+                        Log::info('[INBOX-REJECT-INVITE] Recibida actividad Reject de Invite');
+                        Log::info('[INBOX-REJECT-INVITE] Actor que rechaza: ' . $activity['actor']);
+                        Log::info('[INBOX-REJECT-INVITE] Object (Invite original): ' . json_encode($activity['object']));
+                        Log::info('[INBOX-REJECT-INVITE] Usuario receptor (inbox): ' . $this->user->slug);
+                        
+                        $deleted = Member::where('object', $activity['actor'])
+                            ->where('actor', $this->user->GetActivity()['id'])
+                            ->delete();
+                        
+                        Log::info('[INBOX-REJECT-INVITE] Registros eliminados: ' . $deleted);
                         return response()->json(['message' => 'Accept'],202);
                     case 'Join':
                         Members::where('actor', $activity['actor'])->where('object', $this->user->GetActivity()['id'])->delete();
@@ -742,16 +761,26 @@ class ActivityPub
             // Lo dejamos así mientras terminamos los replys, y esto lo haremos después cuando hagamos todo lo de 
             // federar los miembros de las campañas
             case 'Invite':
-                Member::create([
+                Log::info('[INBOX-INVITE] Recibida actividad Invite');
+                Log::info('[INBOX-INVITE] Actor (campaña): ' . $activity['actor']);
+                Log::info('[INBOX-INVITE] Object (equipo): ' . $activity['object']);
+                Log::info('[INBOX-INVITE] Usuario receptor (inbox): ' . $this->user->slug);
+                Log::info('[INBOX-INVITE] Actividad completa: ' . json_encode($activity));
+                
+                $member = Member::firstOrCreate([
                     'actor'=>$activity['actor'],
                     'object'=>$activity['object'],
+                ], [
                     'status'=>'Invite'
                 ]);
+                Log::info('[INBOX-INVITE] Member creado/encontrado con ID: ' . $member->id);
+                
                 return response()->json(['message' => 'OK'],200);
             case 'Join':
-                Member::create([
+                Member::firstOrCreate([
                     'actor'=>$activity['object'],
                     'object'=>$activity['actor'],
+                ], [
                     'status'=>'Join'
                 ]);
                 return response()->json(['message' => 'OK'],200);

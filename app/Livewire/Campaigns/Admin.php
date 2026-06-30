@@ -30,6 +30,7 @@ class Admin extends Component
         $num=Member::where('actor',$this->campaign['id'])->where('status','admin')->count();
         if ($num>1) return true;
         $mem=Member::where('actor',$this->campaign['id'])->where('object',$actor)->first();
+        if (!$mem) return true; // Si no existe el miembro, permitir la operación
         if ($mem->status=='admin')
             return false;
         else

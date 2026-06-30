@@ -37,8 +37,21 @@ class Multimedia extends Component
 
     public function removeFile($key)
     {
+        if (!isset($this->files[$key]['path'])) {
+            return;
+        }
+
+        $path = $this->files[$key]['path'];
+
+        // Prevenir Path Traversal y borrado de archivos fuera de temp_uploads
+        if (str_contains($path, '..') || !str_starts_with($path, 'temp_uploads/')) {
+            Log::warning("Intento de borrado de ruta no válida o Path Traversal: " . $path);
+            session()->flash('error', 'Ruta de archivo no válida.');
+            return;
+        }
+
         // borro el fichero del storage
-        Storage::disk('public')->delete($this->files[$key]['path']);
+        Storage::disk('public')->delete($path);
         unset($this->files[$key]);
         Session::put('multimedia_tmp_'.$this->uniqid, $this->files);
 
@@ -51,6 +64,10 @@ class Multimedia extends Component
 
     public function updatedMedia()
     {
+        $this->validate([
+            'media.*' => 'file|mimes:webp,jpeg,png,jpg,gif,mp4,mp3,wav,ogg,ogv|extensions:webp,jpeg,png,jpg,gif,mp4,mp3,wav,ogg,ogv|max:10240',
+        ]);
+
         foreach ($this->media as $file) {
             
             $mime=mime_content_type($file->getRealPath());
