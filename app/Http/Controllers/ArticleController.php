@@ -64,6 +64,11 @@ class ArticleController extends Controller
 
     public function store(Request $request)
     {
+        $user = $request->user();
+        if ($request->filled('team_id')) {
+            abort_unless($user->belongsToTeam(Team::findOrFail($request->team_id)), 403);
+        }
+
         $request->validate([
             'uniqid'=>'string',
             'name' => 'required|string|max:255',
@@ -105,10 +110,10 @@ class ArticleController extends Controller
             'content' => $request->content,
         ]);
 
-        if ($request->has('categorias')) {
+        if ($request->has('categories')) {
             $article->categories()->sync($request->categories);
         }
-        $files=Session::get('multimedia_tmp_'.$request->uniqid);
+        $files=Session::get('multimedia_tmp_'.$request->uniqid, []);
         foreach ($files as $file)
         {
             // primero los muevo del path actual al destinationDir
@@ -127,6 +132,11 @@ class ArticleController extends Controller
     public function edit(Request $request, $slug)
     {
         $article = Article::where('slug', $slug)->firstOrFail();
+        abort_unless(
+            $article->user_id === $request->user()->id
+                || ($article->team_id && $request->user()->ownsTeam($article->equipo)),
+            403
+        );
         $uniqid=false;
         $places = Place::all();
         $categories = Category::all();
@@ -136,6 +146,11 @@ class ArticleController extends Controller
     public function update(Request $request, $slug)
     {
         $article = Article::where('slug', $slug)->firstOrFail();
+        abort_unless(
+            $article->user_id === $request->user()->id
+                || ($article->team_id && $request->user()->ownsTeam($article->equipo)),
+            403
+        );
         Session::flash('uniqid', $request->uniqid);
 
         $request->validate([
@@ -166,11 +181,11 @@ class ArticleController extends Controller
         $article->place_id = $request->place_id;
         $article->save();
 
-        if ($request->has('categorias')) {
+        if ($request->has('categories')) {
             $article->categories()->sync($request->categories);
         }
         $old=$article->apfiles;
-        $files=Session::get('multimedia_tmp_'.$request->uniqid);
+        $files=Session::get('multimedia_tmp_'.$request->uniqid, []);
         foreach ($files as $file)
         {
             $existe=false;

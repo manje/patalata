@@ -27,7 +27,7 @@ class UpdateTeamName implements UpdatesTeamNames
         No funciona porque no uso bien el objeto $photo que es un TemporaryUploadedFile
     */
 
-public function update(User $user, Team $team, array $input, $photo): void
+ public function update(User $user, Team $team, array $input, $photo = null): void
 {
     // Autorizar la acción
     Gate::forUser($user)->authorize('update', $team);

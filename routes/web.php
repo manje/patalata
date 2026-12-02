@@ -19,46 +19,61 @@ Route::middleware([
 use App\Http\Controllers\EventoController;
 
 Route::get('/agenda', [EventoController::class, 'index'])->name('eventos.index');
-Route::get('/agenda/create', [EventoController::class, 'create'])->name('eventos.create');
+Route::middleware('auth')->group(function () {
+    Route::get('/agenda/create', [EventoController::class, 'create'])->name('eventos.create');
+    Route::post('/agenda', [EventoController::class, 'store'])->name('eventos.store');
+});
 Route::get('/agenda/{slug}', [EventoController::class, 'show'])->name('eventos.show');
-Route::post('/agenda', [EventoController::class, 'store'])->name('eventos.store');
 
 use App\Http\Controllers\DenunciaController;
-Route::resource('denuncias', DenunciaController::class);
+Route::middleware('auth')->group(function () {
+    Route::get('/denuncias/create', [DenunciaController::class, 'create'])->name('denuncias.create');
+    Route::post('/denuncias', [DenunciaController::class, 'store'])->name('denuncias.store');
+});
+Route::resource('denuncias', DenunciaController::class)->except(['create', 'store']);
 
 use App\Http\Controllers\NotaController;
 Route::prefix('notas')->group(function () {
     Route::get('/', [NotaController::class, 'index'])->name('notas.index');
-    Route::get('/create', [NotaController::class, 'create'])->name('notas.create');
-    Route::post('/', [NotaController::class, 'store'])->name('notas.store');
+    Route::middleware('auth')->group(function () {
+        Route::get('/create', [NotaController::class, 'create'])->name('notas.create');
+        Route::post('/', [NotaController::class, 'store'])->name('notas.store');
+    });
     Route::get('/{slug}/replies', [NotaController::class, 'replies'])->name('notas.replies');
     Route::get('/{slug}', [NotaController::class, 'show'])->name('notas.show');
 });
 
 use App\Http\Controllers\CampaignController;
 Route::get('/campaigns/@{slug}', [CampaignController::class, 'show'])->where('slug', '.*')->name('campaigns.show');
-Route::resource('campaigns', CampaignController::class)->except(['show']);
+Route::middleware('auth')->group(function () {
+    Route::resource('campaigns', CampaignController::class)->except(['index', 'show']);
+});
+Route::resource('campaigns', CampaignController::class)->only(['index', 'show']);
 
 use App\Http\Controllers\ArticleController;
 Route::prefix('articles')->group(function () {
     Route::get('/', [ArticleController::class, 'index'])->name('articles.index'); // Mostrar lista de posts
-    Route::get('/create', [ArticleController::class, 'create'])->name('articles.create'); // Formulario para crear un nuevo post
-    Route::get('/edit/{slug}', [ArticleController::class, 'edit'])->name('articles.edit');
-    Route::post('/', [ArticleController::class, 'store'])->name('articles.store'); // Guardar un nuevo post
-    Route::get('/{slug}/replies', [ArticleController::class, 'replies'])->name('articles.replies'); // Mostrar un post individual
-    Route::get('/{slug}', [ArticleController::class, 'show'])->name('articles.show'); // Mostrar un post individual
-    Route::put('/{slug}', [ArticleController::class, 'update'])->name('articles.update');
+    Route::middleware('auth')->group(function () {
+        Route::get('/create', [ArticleController::class, 'create'])->name('articles.create');
+        Route::get('/edit/{slug}', [ArticleController::class, 'edit'])->name('articles.edit');
+        Route::post('/', [ArticleController::class, 'store'])->name('articles.store');
+        Route::put('/{slug}', [ArticleController::class, 'update'])->name('articles.update');
+    });
+    Route::get('/{slug}/replies', [ArticleController::class, 'replies'])->name('articles.replies');
+    Route::get('/{slug}', [ArticleController::class, 'show'])->name('articles.show');
 });
 
 use App\Http\Controllers\EventController;
 Route::prefix('/events')->group(function () {
     Route::get('/', [EventController::class, 'index'])->name('events.index');
-    Route::get('/create', [EventController::class, 'create'])->name('events.create'); // Formulario para crear un nuevo post
-    Route::get('/edit/{slug}', [EventController::class, 'edit'])->name('events.edit');
-    Route::post('/', [EventController::class, 'store'])->name('events.store'); // Guardar un nuevo post
-    Route::get('/{slug}/replies', [EventController::class, 'replies'])->name('events.replies'); // Mostrar un post individual
-    Route::get('/{slug}', [EventController::class, 'show'])->name('events.show'); // Mostrar un post individual
-    Route::put('/{slug}', [EventController::class, 'update'])->name('events.update');
+    Route::middleware('auth')->group(function () {
+        Route::get('/create', [EventController::class, 'create'])->name('events.create');
+        Route::get('/edit/{slug}', [EventController::class, 'edit'])->name('events.edit');
+        Route::post('/', [EventController::class, 'store'])->name('events.store');
+        Route::put('/{slug}', [EventController::class, 'update'])->name('events.update');
+    });
+    Route::get('/{slug}/replies', [EventController::class, 'replies'])->name('events.replies');
+    Route::get('/{slug}', [EventController::class, 'show'])->name('events.show');
 });
 
 use App\Http\Controllers\AnnounceController;
@@ -112,5 +127,3 @@ Route::middleware(['auth'])->group(function () {
 });
 
 Route::get('/.well-known/webfinger', [ActivityPubUserController::class, 'webFinger'])->name('activitypub.webfinger');
-
-

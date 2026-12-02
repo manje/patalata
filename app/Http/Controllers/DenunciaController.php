@@ -45,13 +45,16 @@ class DenunciaController extends Controller
 
     public function store(Request $request)
     {
+        if ($request->filled('team_id')) {
+            abort_unless(auth()->user()->belongsToTeam(\App\Models\Team::findOrFail($request->team_id)), 403);
+        }
         $request->validate([
             'titulo' => 'required|string|max:255',
             'descripcion' => 'nullable|string',
             'municipio_id' => 'required|exists:municipios,id',
             'team_id' => 'nullable|exists:teams,id',
             'cover' => 'nullable|image|max:4096',
-            'categories' => 'nullable|array', // El nombre del campo es 'categorias'
+            'categories' => 'nullable|array',
             'categories.*' => 'exists:categories,id', // Verifica que cada categoría seleccionada exista
         ]);
 
@@ -66,7 +69,7 @@ class DenunciaController extends Controller
             'cover' => $request->file('cover') ? $request->file('cover')->store('denuncia/'.$dir,"public") : null,
         ]);
 
-        if ($request->has('categorias')) {
+        if ($request->has('categories')) {
             $denuncia->categories()->sync($request->categories);
         }
 

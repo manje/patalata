@@ -98,16 +98,17 @@ class ActivityPubUserController extends Controller
     private function verifySignature($activity,$path): bool
     {
         $ap=new ActivityPub(null);
-        if(!Rq::header('signature')) {
-          return response()->json([
-            'error' => 'Missing Signature header'
-          ], 400);
+        if (!Rq::header('signature')) {
+            return false;
         }
         $body = Rq::instance()->getContent();
         $signatureData = HTTPSignature::parseSignatureHeader(Rq::header('signature'));
         if(isset($signatureData['error']))
             return false;
     
+        if (empty($activity['actor']) || !is_string($activity['actor'])) {
+            return false;
+        }
         $url=$activity['actor'];
         $actor=$ap->GetActorByUrl($url);
         if (!(isset($actor["publicKey"])))

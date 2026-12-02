@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Validator;
 use Laravel\Jetstream\Contracts\CreatesTeams;
 use Laravel\Jetstream\Events\AddingTeam;
 use Laravel\Jetstream\Jetstream;
+use Illuminate\Support\Str;
 
 class CreateTeam implements CreatesTeams
 {
@@ -23,15 +24,22 @@ class CreateTeam implements CreatesTeams
 
         Validator::make($input, [
             'name' => ['required', 'string', 'max:255'],
-            'slug' => ['required', 'string', 'max:25', 'unique:users', 'unique:teams', 'unique:campaigns', 'regex:/^[a-z0-9_]+$/'],
+            'slug' => ['nullable', 'string', 'max:25', 'unique:users', 'unique:teams', 'unique:campaigns', 'regex:/^[a-z0-9_]+$/'],
 
             ])->validateWithBag('createTeam');
 
+        $slug = $input['slug'] ?? Str::slug($input['name'], '_');
+        $baseSlug = $slug;
+        for ($suffix = 1; \App\Models\User::where('slug', $slug)->exists()
+            || Team::where('slug', $slug)->exists()
+            || \App\Models\Campaign::where('slug', $slug)->exists(); $suffix++) {
+            $slug = $baseSlug.'_'.$suffix;
+        }
+
         AddingTeam::dispatch($user);
-        \Illuminate\Support\Facades\Log::info($input['slug']);
         $user->switchTeam($team = $user->ownedTeams()->create([
             'name' => $input['name'],
-            'slug' => $input['slug'],
+            'slug' => $slug,
             'personal_team' => false,
         ]));
 

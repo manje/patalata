@@ -104,7 +104,7 @@ Debe crear un fichero en /etc/nginx/sites-available/ , por ejemplo
 /etc/nginx/sites-available/patalata y después hacer:
 
 ```sh
-ln -s /etc/nginx/sites-available/travellist /etc/nginx/sites-enabled/
+ln -s /etc/nginx/sites-available/patalata /etc/nginx/sites-enabled/
 ```
 
 ```sh
@@ -131,7 +131,7 @@ server {
     error_page 404 /index.php;
 
     location ~ \.php$ {
-        fastcgi_pass unix:/var/run/php/php7.4-fpm.sock;
+        fastcgi_pass unix:/var/run/php/php8.2-fpm.sock;
         fastcgi_index index.php;
         fastcgi_param SCRIPT_FILENAME $realpath_root$fastcgi_script_name;
         include fastcgi_params;
