@@ -22,6 +22,7 @@ class RemoveTeamMember implements RemovesTeamMembers
         $this->ensureUserDoesNotOwnTeam($teamMember, $team);
 
         $team->removeUser($teamMember);
+        $team->removeFederatedMember($teamMember);
 
         TeamMemberRemoved::dispatch($team, $teamMember);
     }

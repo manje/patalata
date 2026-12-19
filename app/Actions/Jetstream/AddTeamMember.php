@@ -33,6 +33,7 @@ class AddTeamMember implements AddsTeamMembers
         );
 
         TeamMemberAdded::dispatch($team, $newTeamMember);
+        $team->syncFederatedMember($newTeamMember, $role);
     }
 
     /**

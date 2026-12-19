@@ -19,7 +19,10 @@ class JetstreamServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        $this->app->bind(
+            \Laravel\Jetstream\Actions\UpdateTeamMemberRole::class,
+            \App\Actions\Jetstream\UpdateTeamMemberRole::class
+        );
     }
 
     /**

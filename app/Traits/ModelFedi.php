@@ -284,8 +284,8 @@ trait ModelFedi
             if ($this->type=="Campaign")
             {
                 $activity['url'] = route('campaigns.show', ['slug' => $this->slug]);
-                $activity['attributedTo'] = route('activitypub.moderators', ['slug' => $this->slug]);
             }
+            $activity['attributedTo'] = route('activitypub.moderators', ['slug' => $this->slug]);
 
             $converter = new CommonMarkConverter([
                 'html_input' => 'strip',
