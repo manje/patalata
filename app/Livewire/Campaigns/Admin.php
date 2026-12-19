@@ -93,11 +93,11 @@ class Admin extends Component
                     'type' => 'Invite',
                     'actor' => $adminId,
                     'object' => $invitee,
-                    'target' => MembershipFedi::membersUrl($campaignId),
+                    'target' => MembershipFedi::moderatorsUrl($campaignId),
                     'to' => [$campaignId],
                 ];
                 MembershipFedi::sendActivity($adminId, $campaignId, $activity);
-                MembershipFedi::forgetMembersCache($campaignId);
+                MembershipFedi::forgetModeratorsCache($campaignId);
             }
         } else {
             if (Member::where('actor',$campaignId)->where('object',$invitee)->count()==0)
@@ -127,7 +127,7 @@ class Admin extends Component
                     'actor' => $adminId,
                     'object' => [
                         '@context' => 'https://www.w3.org/ns/activitystreams',
-                        'id' => MembershipFedi::membersUrl($this->campaign['id']) . '#member/' . sha1($actor),
+                        'id' => MembershipFedi::moderatorsUrl($this->campaign['id']) . '#member/' . sha1($actor),
                         'type' => 'CampaignMember',
                         'campaign' => $this->campaign['id'],
                         'member' => $actor,
@@ -137,7 +137,7 @@ class Admin extends Component
                     'to' => [$this->campaign['id']],
                 ];
                 MembershipFedi::sendActivity($adminId, $this->campaign['id'], $activity);
-                MembershipFedi::forgetMembersCache($this->campaign['id']);
+                MembershipFedi::forgetModeratorsCache($this->campaign['id']);
             }
             return;
         }
@@ -163,11 +163,11 @@ class Admin extends Component
                     'type' => 'Remove',
                     'actor' => $adminId,
                     'object' => $actor,
-                    'target' => MembershipFedi::membersUrl($this->campaign['id']),
+                    'target' => MembershipFedi::moderatorsUrl($this->campaign['id']),
                     'to' => [$this->campaign['id']],
                 ];
                 MembershipFedi::sendActivity($adminId, $this->campaign['id'], $activity);
-                MembershipFedi::forgetMembersCache($this->campaign['id']);
+                MembershipFedi::forgetModeratorsCache($this->campaign['id']);
             }
             return;
         }
@@ -184,8 +184,8 @@ class Admin extends Component
         $list=['admin'=>[],'editor'=>[],'Join'=>[],'Invite'=>[]];
         if ($this->esRemota()) {
             $ap = new ActivityPub(Auth::user());
-            $membersUrl = $this->campaign['members'] ?? MembershipFedi::membersUrl($this->campaign['id']);
-            $entries = $ap->GetMembersForAdmin($membersUrl);
+            $moderatorsUrl = $this->campaign['moderators'] ?? MembershipFedi::idOf($this->campaign['attributedTo'] ?? null) ?? MembershipFedi::moderatorsUrl($this->campaign['id']);
+            $entries = $ap->GetModeratorsForAdmin($moderatorsUrl);
             foreach ($entries as $entry) {
                 $k = $entry['status'] ?? 'editor';
                 if (!isset($list[$k])) $k = 'editor';

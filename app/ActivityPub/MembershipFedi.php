@@ -12,11 +12,11 @@ use Illuminate\Support\Facades\Queue;
  * Construye y envía las actividades ActivityStreams 2.0 relacionadas con la
  * pertenencia a una campaña (Group):
  *
- *  - Invite(actor=campaña, object=invitado, target=members)
+ *  - Invite(actor=campaña, object=invitado, target=moderators)
  *      -> Accept / Reject (por parte del invitado) / Undo (cancela la campaña)
  *  - Join(actor=miembro, object=campaña)
  *      -> Accept / Reject (por parte de la campaña) / Undo (retira el miembro)
- *  - Add / Remove (actor=campaña, object=miembro, target=members)
+ *  - Add / Remove (actor=campaña, object=moderador, target=moderators)
  *  - Leave (actor=miembro, object=campaña)
  *
  * Solo el lado local origina actividades; las recibidas por inbox se aplican
@@ -38,16 +38,16 @@ class MembershipFedi
         return is_string($value) ? $value : null;
     }
 
-    public static function membersUrl(string $actorId): string
+    public static function moderatorsUrl(string $actorId): string
     {
-        return rtrim($actorId, '/') . '/members';
+        return rtrim($actorId, '/') . '/moderators';
     }
 
     public static function targetBelongsToActor($target, string $actorId): bool
     {
         $target = self::idOf($target);
         if (!$target) return false;
-        $expected = self::membersUrl($actorId);
+        $expected = self::moderatorsUrl($actorId);
         return rtrim($target, '/') === rtrim($expected, '/');
     }
 
@@ -75,7 +75,7 @@ class MembershipFedi
             'type' => 'Invite',
             'actor' => $member->actor,
             'object' => $member->object,
-            'target' => self::membersUrl($member->actor),
+            'target' => self::moderatorsUrl($member->actor),
             'to' => [$member->object],
         ];
     }
@@ -100,7 +100,7 @@ class MembershipFedi
             'type' => 'Add',
             'actor' => $member->actor,
             'object' => $member->object,
-            'target' => self::membersUrl($member->actor),
+            'target' => self::moderatorsUrl($member->actor),
             'role' => $member->status,
             'to' => [$member->object],
         ];
@@ -114,7 +114,7 @@ class MembershipFedi
     {
         return [
             '@context' => self::CONTEXT,
-            'id' => self::membersUrl($member->actor) . '#member/' . sha1($member->object),
+            'id' => self::moderatorsUrl($member->actor) . '#member/' . sha1($member->object),
             'type' => 'CampaignMember',
             'campaign' => $member->actor,
             'member' => $member->object,
@@ -135,9 +135,9 @@ class MembershipFedi
         ];
     }
 
-    public static function forgetMembersCache(string $campaignActorId): void
+    public static function forgetModeratorsCache(string $campaignActorId): void
     {
-        $url = self::membersUrl($campaignActorId);
+        $url = self::moderatorsUrl($campaignActorId);
         Cache::forget($url);
         Cache::forget($url . '?page=1');
     }
@@ -150,7 +150,7 @@ class MembershipFedi
             'type' => 'Remove',
             'actor' => $member->actor,
             'object' => $member->object,
-            'target' => self::membersUrl($member->actor),
+            'target' => self::moderatorsUrl($member->actor),
             'to' => [$member->object],
         ];
     }
@@ -188,7 +188,7 @@ class MembershipFedi
      */
     public static function created(Member $member): void
     {
-        self::forgetMembersCache($member->actor);
+        self::forgetModeratorsCache($member->actor);
         $campaignLocal = self::isLocal($member->actor);
         $memberLocal = self::isLocal($member->object);
 
@@ -211,7 +211,7 @@ class MembershipFedi
      */
     public static function updating(Member $member): void
     {
-        self::forgetMembersCache($member->actor);
+        self::forgetModeratorsCache($member->actor);
         $old = $member->getOriginal('status');
         if ($old === $member->status) return;
         if (!in_array($member->status, ['admin', 'editor'], true)) return;
@@ -254,7 +254,7 @@ class MembershipFedi
      */
     public static function deleting(Member $member): void
     {
-        self::forgetMembersCache($member->actor);
+        self::forgetModeratorsCache($member->actor);
         $campaignLocal = self::isLocal($member->actor);
         $memberLocal = self::isLocal($member->object);
         $status = $member->status;

@@ -531,10 +531,10 @@ class ActivityPub
      * remota junto con su rol, a partir de la colección members extendida
      * con 'statuses' y 'pendingItems'.
      */
-    public function GetMembersForAdmin($membersUrl)
+    public function GetModeratorsForAdmin($moderatorsUrl)
     {
         $result = [];
-        $col = $this->GetObjectByUrl($membersUrl, 1);
+        $col = $this->GetObjectByUrl($moderatorsUrl, 1);
         if (!is_array($col) || isset($col['error'])) return $result;
 
         $pages = [];
@@ -663,7 +663,7 @@ class ActivityPub
                             return response()->json(['error' => 'Unauthorized'],403);
                         }
                         $deleted = Member::where('actor', $invActor)->where('object', $me)->where('status', 'Invite')->delete();
-                        MembershipFedi::forgetMembersCache($invActor);
+                        MembershipFedi::forgetModeratorsCache($invActor);
                         Log::info("[INBOX-UNDO-INVITE] Invitación retirada por $invActor para $me (filas: $deleted)");
                         return response()->json(['message' => 'Undo Invite'],202);
                     case 'Join':
@@ -675,7 +675,7 @@ class ActivityPub
                             return response()->json(['error' => 'Unauthorized'],403);
                         }
                         $deleted = Member::where('actor', $me)->where('object', $joinActor)->where('status', 'Join')->delete();
-                        MembershipFedi::forgetMembersCache($me);
+                        MembershipFedi::forgetModeratorsCache($me);
                         Log::info("[INBOX-UNDO-JOIN] Join retirado por $joinActor en $me (filas: $deleted)");
                         return response()->json(['message' => 'Undo Join'],202);
                     default:
@@ -701,7 +701,7 @@ class ActivityPub
                             return response()->json(['error' => 'Unauthorized'],403);
                         }
                         $updated = Member::where('actor', $invActor)->where('object', $invObject)->where('status', 'Invite')->update(['status' => 'editor']);
-                        MembershipFedi::forgetMembersCache($invActor);
+                        MembershipFedi::forgetModeratorsCache($invActor);
                         Log::info("[INBOX-ACCEPT-INVITE] Invitación aceptada: $invObject en $invActor (filas: $updated)");
                         return response()->json(['message' => 'Accept'],202);
                     case 'Join':
@@ -712,7 +712,7 @@ class ActivityPub
                             return response()->json(['error' => 'Unauthorized'],403);
                         }
                         $updated = Member::where('actor', $joinObject)->where('object', $joinActor)->where('status', 'Join')->update(['status' => 'editor']);
-                        MembershipFedi::forgetMembersCache($joinObject);
+                        MembershipFedi::forgetModeratorsCache($joinObject);
                         Log::info("[INBOX-ACCEPT-JOIN] Join aceptado: $joinActor en $joinObject (filas: $updated)");
                         return response()->json(['message' => 'Accept'],202);
                     default:
@@ -738,7 +738,7 @@ class ActivityPub
                             return response()->json(['error' => 'Unauthorized'],403);
                         }
                         $deleted = Member::where('actor', $invActor)->where('object', $invObject)->where('status', 'Invite')->delete();
-                        MembershipFedi::forgetMembersCache($invActor);
+                        MembershipFedi::forgetModeratorsCache($invActor);
                         Log::info("[INBOX-REJECT-INVITE] Invitación rechazada: $invObject en $invActor (filas: $deleted)");
                         return response()->json(['message' => 'Accept'],202);
                     case 'Join':
@@ -749,7 +749,7 @@ class ActivityPub
                             return response()->json(['error' => 'Unauthorized'],403);
                         }
                         $deleted = Member::where('actor', $joinObject)->where('object', $joinActor)->where('status', 'Join')->delete();
-                        MembershipFedi::forgetMembersCache($joinObject);
+                        MembershipFedi::forgetModeratorsCache($joinObject);
                         Log::info("[INBOX-REJECT-JOIN] Join rechazado: $joinActor en $joinObject (filas: $deleted)");
                         return response()->json(['message' => 'Accept'],202);
                     default:
@@ -880,7 +880,7 @@ class ActivityPub
                         $updated = Member::where('actor', $updCampaign)
                             ->where('object', $updMember)
                             ->update(['status' => $updRole]);
-                        MembershipFedi::forgetMembersCache($updCampaign);
+                        MembershipFedi::forgetModeratorsCache($updCampaign);
                         Log::info("[INBOX-MEMBER-UPDATE] Rol actualizado: $updMember => $updRole en $updCampaign (filas: $updated)");
                         return response()->json(['message' => 'Ok'],200);
                     }
@@ -901,7 +901,7 @@ class ActivityPub
                     }
                     $member->status = $updRole;
                     $member->save();
-                    MembershipFedi::forgetMembersCache($me);
+                    MembershipFedi::forgetModeratorsCache($me);
                     Log::info("[INBOX-MEMBER-UPDATE-REQUEST] $sender cambió $updMember a $updRole en $me");
                     return response()->json(['message' => 'Ok'],200);
                 }
@@ -933,7 +933,7 @@ class ActivityPub
                             'object' => $inviteObject,
                             'status' => 'Invite',
                         ]);
-                        MembershipFedi::forgetMembersCache($me);
+                        MembershipFedi::forgetModeratorsCache($me);
                         Log::info("[INBOX-INVITE-REQUEST] $inviteActor invitó a $inviteObject a $me");
                         return response()->json(['message' => 'OK'],202);
                     }
@@ -960,7 +960,7 @@ class ActivityPub
                     $member->status = 'Invite';
                     Log::info('[INBOX-INVITE] Invitación re-sincronizada para ID: ' . $member->id);
                 }
-                MembershipFedi::forgetMembersCache($inviteActor);
+                MembershipFedi::forgetModeratorsCache($inviteActor);
                 Log::info('[INBOX-INVITE] Member creado/encontrado con ID: ' . $member->id);
                 return response()->json(['message' => 'OK'],200);
             case 'Join':
@@ -977,7 +977,7 @@ class ActivityPub
                 ], [
                     'status' => 'Join',
                 ]);
-                MembershipFedi::forgetMembersCache($joinObject);
+                MembershipFedi::forgetModeratorsCache($joinObject);
                 Log::info("[INBOX-JOIN] Solicitud de $joinActor para $joinObject");
                 return response()->json(['message' => 'OK'],200);
             case 'Add':
@@ -1001,7 +1001,7 @@ class ActivityPub
                         $member->status = $addRole;
                         $member->save();
                     }
-                    MembershipFedi::forgetMembersCache($me);
+                    MembershipFedi::forgetModeratorsCache($me);
                     Log::info("[INBOX-ADD-REQUEST] $addActor añadió $addObject a $me (rol $addRole)");
                     return response()->json(['message' => 'OK'],200);
                 }
@@ -1023,7 +1023,7 @@ class ActivityPub
                     Member::whereKey($member->id)->update(['status' => $addRole]);
                     $member->status = $addRole;
                 }
-                MembershipFedi::forgetMembersCache($addActor);
+                MembershipFedi::forgetModeratorsCache($addActor);
                 Log::info("[INBOX-ADD] Miembro añadido: $addObject en $addActor (rol: $addRole)");
                 return response()->json(['message' => 'OK'],200);
             case 'Remove':
@@ -1051,7 +1051,7 @@ class ActivityPub
                     foreach ($members as $member) {
                         $member->delete();
                     }
-                    MembershipFedi::forgetMembersCache($me);
+                    MembershipFedi::forgetModeratorsCache($me);
                     Log::info("[INBOX-REMOVE-REQUEST] $remActor eliminó $remObject de $me");
                     return response()->json(['message' => 'OK'],200);
                 }
@@ -1064,7 +1064,7 @@ class ActivityPub
                     return response()->json(['message' => 'OK'],200);
                 }
                 $deleted = Member::where('actor', $remActor)->where('object', $remObject)->delete();
-                MembershipFedi::forgetMembersCache($remActor);
+                MembershipFedi::forgetModeratorsCache($remActor);
                 Log::info("[INBOX-REMOVE] Miembro eliminado: $remObject de $remActor (filas: $deleted)");
                 return response()->json(['message' => 'OK'],200);
             case 'Leave':
@@ -1076,7 +1076,7 @@ class ActivityPub
                     return response()->json(['error' => 'Unauthorized'],403);
                 }
                 $deleted = Member::where('actor', $leaveObject)->where('object', $leaveActor)->delete();
-                MembershipFedi::forgetMembersCache($leaveObject);
+                MembershipFedi::forgetModeratorsCache($leaveObject);
                 Log::info("[INBOX-LEAVE] $leaveActor salió de $leaveObject (filas: $deleted)");
                 return response()->json(['message' => 'OK'],200);
             case 'Dislike':

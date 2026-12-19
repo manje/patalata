@@ -109,8 +109,8 @@ Route::get('/ap/users/{slug}/following', [ActivityPubUserController::class, 'fol
 Route::get('/ap/users/{slug}/followers', [ActivityPubUserController::class, 'followers'])
     ->name('activitypub.followers')
     ->middleware('throttle:100,1'); 
-Route::get('/ap/users/{slug}/members', [ActivityPubUserController::class, 'members'])
-    ->name('activitypub.members')
+Route::get('/ap/users/{slug}/moderators', [ActivityPubUserController::class, 'moderators'])
+    ->name('activitypub.moderators')
     ->middleware('throttle:100,1'); 
 
 

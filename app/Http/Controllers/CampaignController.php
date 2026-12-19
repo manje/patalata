@@ -8,6 +8,7 @@ use App\Models\Member;
 use App\Models\Team;
 
 use App\ActivityPub\ActivityPub;
+use App\ActivityPub\MembershipFedi;
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -61,10 +62,11 @@ class CampaignController extends Controller
             return response()->json($campaign);
 
         $members=[];
-        if (isset($campaign['members']))
+        $moderatorsUrl = $campaign['moderators'] ?? MembershipFedi::idOf($campaign['attributedTo'] ?? null) ?? MembershipFedi::moderatorsUrl($campaign['id']);
+        if ($moderatorsUrl)
         {
-            Log::info('members');
-            $list=$ap->GetColeccion($campaign['members']);
+            Log::info('moderators');
+            $list=$ap->GetColeccion($moderatorsUrl);
             if (is_array($list))
             {
                 Log::info('array');

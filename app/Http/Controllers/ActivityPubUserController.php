@@ -85,7 +85,7 @@ class ActivityPubUserController extends Controller
         return $this->Collection($listado,$url);
     }
 
-    public function members($slug): JsonResponse
+    public function moderators($slug): JsonResponse
     {
         $user=ActivityPub::GetIdentidadBySlug($slug);
         if (!$user) {
@@ -94,7 +94,7 @@ class ActivityPubUserController extends Controller
         $campaignId = $user->GetActivity()['id'];
         $base = Member::where('actor', $campaignId);
         $listado = (clone $base)->whereIn('status', ['admin', 'editor']);
-        $url=route('activitypub.members', ['slug' => $user->slug]);
+        $url=route('activitypub.moderators', ['slug' => $user->slug]);
         $statuses = (clone $base)
             ->whereIn('status', ['admin', 'editor', 'Join', 'Invite'])
             ->pluck('status', 'object')
