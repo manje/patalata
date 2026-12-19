@@ -14,25 +14,27 @@ class Multimedia extends Component
 
     public $media = [];
     public $files = [];
-    public $uniqid=null;
+    public $uniqid = null;
 
-    public function mount($files=false,$uniqid=false)
+    public function mount($files = false, $uniqid = false)
     {
-        if ($files)
-        {
-            $this->files=[];
-            foreach ($files as $file)
-            {
-                $this->files[]=['path'=>$file['file_path'],'mime'=>$file['file_type'],'alt'=>$file['alt_text']];
+        if ($files) {
+            $this->files = [];
+            foreach ($files as $file) {
+                $this->files[] = [
+                    'path' => $file['file_path'],
+                    'mime' => $file['file_type'],
+                    'alt' => $file['alt_text'],
+                ];
             }
         }
         if ($uniqid) {
             $this->uniqid = $uniqid;
-            $this->files = session()->get('multimedia_tmp_' . $uniqid, []);
+            $this->files = session()->get('multimedia_tmp_' . $uniqid, $this->files);
         } else {
             $this->uniqid = uniqid();
         }
-        Session::put('multimedia_tmp_'.$this->uniqid, $this->files);
+        Session::put('multimedia_tmp_' . $this->uniqid, $this->files);
     }
 
     public function removeFile($key)
@@ -43,23 +45,25 @@ class Multimedia extends Component
 
         $path = $this->files[$key]['path'];
 
-        // Prevenir Path Traversal y borrado de archivos fuera de temp_uploads
-        if (str_contains($path, '..') || !str_starts_with($path, 'temp_uploads/')) {
-            Log::warning("Intento de borrado de ruta no válida o Path Traversal: " . $path);
-            session()->flash('error', 'Ruta de archivo no válida.');
+        if (str_contains($path, '..')) {
+            Log::warning('Ruta de adjunto no válida: ' . $path);
             return;
         }
 
-        // borro el fichero del storage
-        Storage::disk('public')->delete($path);
-        unset($this->files[$key]);
-        Session::put('multimedia_tmp_'.$this->uniqid, $this->files);
+        // Solo se borra físicamente si es un fichero temporal. Los ficheros
+        // definitivos se eliminan en el controlador al guardar el formulario.
+        if (str_starts_with($path, 'temp_uploads/')) {
+            Storage::disk('public')->delete($path);
+        }
 
+        unset($this->files[$key]);
+        $this->files = array_values($this->files);
+        Session::put('multimedia_tmp_' . $this->uniqid, $this->files);
     }
 
     public function updateAlt()
     {
-        Session::put('multimedia_tmp_'.$this->uniqid, $this->files);
+        Session::put('multimedia_tmp_' . $this->uniqid, $this->files);
     }
 
     public function updatedMedia()
@@ -69,16 +73,23 @@ class Multimedia extends Component
         ]);
 
         foreach ($this->media as $file) {
-            
-            $mime=mime_content_type($file->getRealPath());
-            $path=$file->store("temp_uploads", "public");
-            $this->files[]=['path'=>$path,'mime'=>$mime,'alt'=>''];
+            $mime = $file->getMimeType() ?: 'application/octet-stream';
+            $path = $file->store('temp_uploads', 'public');
+            if (!$path) continue;
+            $this->files[] = [
+                'path' => $path,
+                'mime' => $mime,
+                'alt' => '',
+            ];
         }
-        Session::put('multimedia_tmp_'.$this->uniqid, $this->files);
+        $this->media = [];
+        Session::put('multimedia_tmp_' . $this->uniqid, $this->files);
     }
 
     public function render()
     {
-        return view('livewire.multimedia',['uniqid'=>$this->uniqid]);
+        return view('livewire.multimedia', [
+            'uniqid' => $this->uniqid,
+        ]);
     }
 }

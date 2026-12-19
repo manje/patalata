@@ -11,6 +11,7 @@ use App\Models\Block;
 
 use App\ActivityPub\ActivityPub;
 
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 
 use Illuminate\Support\Facades\Queue;
@@ -45,7 +46,14 @@ class DistribuirFedi implements ShouldQueue
         Log::info('DistribuirFedi:  hadle');
         if (($this->activity['type']=='Create') || ($this->activity['type']=='Update'))
         {
-            $this->activity['object']=$this->ap->GetObjectByUrl($this->activity['object']['id']);
+            $objectId = $this->activity['object']['id'] ?? null;
+            if ($objectId) {
+                Cache::forget($objectId);
+                $fresh = $this->ap->GetObjectByUrl($objectId);
+                if (is_array($fresh)) {
+                    $this->activity['object'] = $fresh;
+                }
+            }
         }
         Log::info('DistribuirFedi: inicio ');
         $followers=Apfollower::where('actor', $this->user->GetActivity()['id'])->get();

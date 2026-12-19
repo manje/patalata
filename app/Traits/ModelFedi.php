@@ -6,6 +6,7 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 
 
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Request;
@@ -33,6 +34,12 @@ use League\CommonMark\CommonMarkConverter;
 trait ModelFedi
 {
     /**
+     * Permite posponer el envío de la actividad Create/Update hasta que el
+     * controlador termine de adjuntar ficheros u otros datos relacionados.
+     */
+    public $deferFederation = false;
+
+    /**
      * Boot para escuchar distintos eventos de los modelos
      */
     public static function bootModelFedi()
@@ -41,34 +48,9 @@ trait ModelFedi
         static::created(function ($model) {
             Log::info("boot CREATED: ".$model->APtype." act ".$model->actor);
             $validos=['Note','Article','Announce','Question','Page'];
-            if (in_array($model->APtype,$validos))
+            if (in_array($model->APtype,$validos) && !$model->deferFederation)
             {
-                if (!$model->slug) 
-                {
-                    $model->slug=$model->id;
-                    $model->saveQuietly();
-                }
-                Log::info("slug ".$model->GetActivity()['id']);
-                $json = [
-                    '@context' => 'https://www.w3.org/ns/activitystreams',
-                    'id' => $model->GetActivity()['id'],
-                    'type' => 'Create',
-                    'actor' => $model->GetActor(),
-                    'to' => ['https://www.w3.org/ns/activitystreams#Public'],
-                    'object' => $model->GetActivity()
-                    ];
-                $user=$model->User();
-                if (isset($model->actor))
-                    $actor=$model->actor;
-                else
-                    $actor=$model->GetActivity()['attributedTo'];
-                Log::info('creo outbox');
-                Outbox::create([
-                    'actor' => $actor,
-                    'object' => $model->GetActivity()['id']
-                ]);
-                Log::info("Mando a distribuir la actividad del contenido que se ha creado");
-                Queue::later(now()->addSeconds(5), new DistribuirFedi(false, $user, $json));
+                $model->federateCreation(true);
             }
             if ($model->APtype=='Like')
             {
@@ -161,18 +143,9 @@ trait ModelFedi
         {
             Log::info('BOOT updating Se está actualizando el modelo con ID: ' . $model->id);
             $validos=['Note','Article','Announce','Question','Page'];
-            if (in_array($model->APtype,$validos))
+            if (in_array($model->APtype,$validos) && !$model->deferFederation)
             {
-                $json = [
-                    '@context' => 'https://www.w3.org/ns/activitystreams',
-                    'id' => $model->GetActivity()['id'],
-                    'type' => 'Update',
-                    'actor' => $model->GetActor(),
-                    'to' => ['https://www.w3.org/ns/activitystreams#Public'],
-                    'object' => $model->GetActivity()
-                    ];
-                $user=$model->User();
-                Queue::push(new DistribuirFedi(false,$user,$json));
+                $model->federateUpdate();
             }
             if ($model instanceof \App\Models\Member) {
                 \App\ActivityPub\MembershipFedi::updating($model);
@@ -180,6 +153,59 @@ trait ModelFedi
         });
         
 
+    }
+
+    public function federateCreation(bool $delay = false): void
+    {
+        $validos=['Note','Article','Announce','Question','Page'];
+        if (!in_array($this->APtype,$validos,true)) return;
+
+        if (!$this->slug) {
+            $this->slug = $this->id;
+            $this->saveQuietly();
+        }
+
+        $activity = $this->GetActivity();
+        $json = [
+            '@context' => 'https://www.w3.org/ns/activitystreams',
+            'id' => $activity['id'],
+            'type' => 'Create',
+            'actor' => $this->GetActor(),
+            'to' => ['https://www.w3.org/ns/activitystreams#Public'],
+            'object' => $activity,
+        ];
+        $user = $this->User();
+        $actor = isset($this->actor) ? $this->actor : ($activity['attributedTo'] ?? $this->GetActor());
+        Outbox::firstOrCreate([
+            'actor' => $actor,
+            'object' => $activity['id'],
+        ]);
+        Log::info('Mando a distribuir la actividad del contenido que se ha creado');
+        $job = new DistribuirFedi(false, $user, $json);
+        if ($delay) {
+            Queue::later(now()->addSeconds(5), $job);
+        } else {
+            Queue::push($job);
+        }
+        Cache::forget($activity['id']);
+    }
+
+    public function federateUpdate(): void
+    {
+        $validos=['Note','Article','Announce','Question','Page'];
+        if (!in_array($this->APtype,$validos,true)) return;
+
+        $activity = $this->GetActivity();
+        $json = [
+            '@context' => 'https://www.w3.org/ns/activitystreams',
+            'id' => $activity['id'],
+            'type' => 'Update',
+            'actor' => $this->GetActor(),
+            'to' => ['https://www.w3.org/ns/activitystreams#Public'],
+            'object' => $activity,
+        ];
+        Queue::push(new DistribuirFedi(false, $this->User(), $json));
+        Cache::forget($activity['id']);
     }
 
     public function GetActor($full=false)
@@ -583,14 +609,11 @@ trait ModelFedi
     {
         return $this->apfiles->map(function ($file) {
             return [
-                #'type' => $this->getApfileType($file->file_type),
-                'type' => 'Document',
+                'type' => $this->getApfileType($file->file_type),
                 'mediaType' => $file->file_type,
                 'url' => asset("storage/{$file->file_path}"),
-                'name'=> $file->alt_text,
-                'summary'=> $file->alt_text,
-                'blurhash'=>'UFO|U[~pM{t89F?bWBM|t7WBRjt7xuWCofRj'
-                    
+                'name' => $file->alt_text,
+                'summary' => $file->alt_text,
             ];
         })->toArray();
     }

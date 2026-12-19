@@ -16,6 +16,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 
 class ArticleController extends Controller
 {
@@ -101,31 +102,49 @@ class ArticleController extends Controller
         }
 
 
-        $article = Article::create([
-            'user_id' => Auth::user()->id,
-            'team_id' => $request->team_id,
-            'place_id' => $request->place_id,
-            'name' => $request->name,
-            'summary' => $request->summary,
-            'content' => $request->content,
-        ]);
+        $uniqid = $request->uniqid ?? null;
+        $files = $uniqid ? Session::get('multimedia_tmp_'.$uniqid, []) : [];
+        $article = null;
 
-        if ($request->has('categories')) {
-            $article->categories()->sync($request->categories);
-        }
-        $files=Session::get('multimedia_tmp_'.$request->uniqid, []);
-        foreach ($files as $file)
-        {
-            // primero los muevo del path actual al destinationDir
-            Storage::disk('public')->move($file['path'],$destinationDir.'/'.basename($file['path']));
-            Apfile::create([
-                'file_path' => $destinationDir.'/'.basename($file['path']),
-                'file_type' => $file['mime'],
-                'alt_text' => $file['alt'],
-                'apfileable_id' => $article->id,
-                'apfileable_type' => 'App\Models\Article'
+        DB::transaction(function () use (&$article, $request, $files, $destinationDir) {
+            $article = new Article();
+            $article->fill([
+                'user_id' => Auth::user()->id,
+                'team_id' => $request->team_id,
+                'place_id' => $request->place_id,
+                'name' => $request->name,
+                'summary' => $request->summary,
+                'content' => $request->content,
             ]);
+            $article->deferFederation = true;
+            $article->save();
+
+            if ($request->has('categories')) {
+                $article->categories()->sync($request->categories);
+            }
+
+            foreach ($files as $file) {
+                if (empty($file['path']) || !Storage::disk('public')->exists($file['path'])) {
+                    Log::warning('Adjunto temporal no encontrado: '.($file['path'] ?? ''));
+                    continue;
+                }
+                Storage::disk('public')->move($file['path'], $destinationDir.'/'.basename($file['path']));
+                Apfile::create([
+                    'file_path' => $destinationDir.'/'.basename($file['path']),
+                    'file_type' => $file['mime'] ?? 'application/octet-stream',
+                    'alt_text' => $file['alt'] ?? '',
+                    'apfileable_id' => $article->id,
+                    'apfileable_type' => Article::class,
+                ]);
+            }
+        });
+
+        if ($uniqid) {
+            Session::forget('multimedia_tmp_'.$uniqid);
         }
+        $article->load('apfiles');
+        $article->federateCreation();
+
         return redirect()->route('articles.show', $article->slug);
     }
 
@@ -175,60 +194,73 @@ class ArticleController extends Controller
         $dir = now()->format('Y/m');
         $destinationDir = "articles/$dir";
 
-        $article->name = $request->name;
-        $article->summary = $request->summary;
-        $article->content = $request->content;
-        $article->place_id = $request->place_id;
-        $article->save();
+        $uniqid = $request->uniqid ?? null;
+        $files = $uniqid ? Session::get('multimedia_tmp_'.$uniqid, []) : [];
+        $old = $article->apfiles()->get();
 
-        if ($request->has('categories')) {
-            $article->categories()->sync($request->categories);
-        }
-        $old=$article->apfiles;
-        $files=Session::get('multimedia_tmp_'.$request->uniqid, []);
-        foreach ($files as $file)
-        {
-            $existe=false;
-            // comprobamos si existía
-            foreach ($old as $f)
-            {
-                if ($f->file_path==$file['path'])
-                    $existe=$f;
+        DB::transaction(function () use ($article, $request, $files, $destinationDir, $old) {
+            $article->name = $request->name;
+            $article->summary = $request->summary;
+            $article->content = $request->content;
+            $article->place_id = $request->place_id;
+            $article->deferFederation = true;
+            $article->save();
+
+            if ($request->has('categories')) {
+                $article->categories()->sync($request->categories);
             }
-            if ($existe)
-            {
-                if ($existe->alt_text!=$file['alt'])
-                {
-                    $existe->alt_text=$file['alt'];
-                    $existe->save();
-                }
-            }
-            else
-            {
-                Storage::disk('public')->move($file['path'],$destinationDir.'/'.basename($file['path']));
-                Apfile::create([
-                    'file_path' => $destinationDir.'/'.basename($file['path']),
-                    'file_type' => $file['mime'],
-                    'alt_text' => $file['alt'],
-                    'apfileable_id' => $article->id,
-                    'apfileable_type' => 'App\Models\Article'
-                ]);
-            }
-        }
-        foreach ($old as $f) {
-            $existe = false;
+
             foreach ($files as $file) {
-                if ($f->file_path == $file['path']) {
-                    $existe = true;
-                    break;
+                $existe = null;
+                foreach ($old as $f) {
+                    if ($f->file_path == $file['path']) {
+                        $existe = $f;
+                        break;
+                    }
+                }
+                if ($existe) {
+                    if ($existe->alt_text != ($file['alt'] ?? '')) {
+                        $existe->alt_text = $file['alt'] ?? '';
+                        $existe->save();
+                    }
+                } else {
+                    if (empty($file['path']) || !Storage::disk('public')->exists($file['path'])) {
+                        Log::warning('Adjunto temporal no encontrado: '.($file['path'] ?? ''));
+                        continue;
+                    }
+                    Storage::disk('public')->move($file['path'], $destinationDir.'/'.basename($file['path']));
+                    Apfile::create([
+                        'file_path' => $destinationDir.'/'.basename($file['path']),
+                        'file_type' => $file['mime'] ?? 'application/octet-stream',
+                        'alt_text' => $file['alt'] ?? '',
+                        'apfileable_id' => $article->id,
+                        'apfileable_type' => Article::class,
+                    ]);
                 }
             }
-            if (!$existe) {
-                Storage::disk('public')->delete($f->file_path);
-                $f->delete();
+
+            foreach ($old as $f) {
+                $existe = false;
+                foreach ($files as $file) {
+                    if ($f->file_path == $file['path']) {
+                        $existe = true;
+                        break;
+                    }
+                }
+                if (!$existe) {
+                    Storage::disk('public')->delete($f->file_path);
+                    $f->delete();
+                }
             }
+        });
+
+        if ($uniqid) {
+            Session::forget('multimedia_tmp_'.$uniqid);
         }
-        return redirect()->route('articles.show', $article->slug);        
+        $article->load('apfiles');
+        $article->federateUpdate();
+
+        return redirect()->route('articles.show', $article->slug);
     }
 
     public function replies($slug)
