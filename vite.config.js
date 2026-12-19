@@ -7,8 +7,13 @@ export default defineConfig({
             input: [
                 'resources/css/app.css',
                 'resources/js/app.js',
+                'resources/js/map.js',
             ],
             refresh: true,
         }),
     ],
+    server: {
+        https: false,
+        host: process.env.VITE_HOST || 'localhost',
+    },
 });
