@@ -88,10 +88,26 @@ class ActivityPubUserController extends Controller
     public function members($slug): JsonResponse
     {
         $user=ActivityPub::GetIdentidadBySlug($slug);
-        $listado = Member::where('actor', $user->GetActivity()['id'])
-        ->whereIn('status', ['admin', 'editor']);
+        if (!$user) {
+            return response()->json(['error' => 'Not found'], 404);
+        }
+        $campaignId = $user->GetActivity()['id'];
+        $base = Member::where('actor', $campaignId);
+        $listado = (clone $base)->whereIn('status', ['admin', 'editor']);
         $url=route('activitypub.members', ['slug' => $user->slug]);
-        return $this->Collection($listado,$url);
+        $statuses = (clone $base)
+            ->whereIn('status', ['admin', 'editor', 'Join', 'Invite'])
+            ->pluck('status', 'object')
+            ->toArray();
+        $pendingItems = (clone $base)
+            ->whereIn('status', ['Join', 'Invite'])
+            ->orderByDesc('id')
+            ->pluck('object')
+            ->toArray();
+        return $this->Collection($listado, $url, true, [
+            'statuses' => $statuses,
+            'pendingItems' => $pendingItems,
+        ]);
     }
 
 

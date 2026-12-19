@@ -70,7 +70,7 @@ class CampaignController extends Controller
                 Log::info('array');
                 foreach ($list as $url)
                 {
-                    $actor=$ap->GetActorByUrl($userap,$url);
+                    $actor=$ap->GetActorByUrl($url);
                     if (is_array($actor))
                         if(isset($actor['userfediverso']))
                             $members[]= $actor;
@@ -78,16 +78,25 @@ class CampaignController extends Controller
             }
         }
         #Log::info(print_r($members, true));
+        $user=Auth::user();
         if ($modelo)
         {
-            $user=Auth::user();
             $rol=$modelo->Rol($user);
         }
         else
-            $rol=null;
-        if ($rol=='admin')
         {
-            
+            $rol=null;
+            $identidad=ActivityPub::GetIdentidad($user);
+            if ($identidad)
+            {
+                $memberLocal=Member::where('actor',$campaign['id'])
+                    ->where('object',$identidad->GetActivity()['id'])
+                    ->first();
+                if ($memberLocal && in_array($memberLocal->status, ['admin','editor'], true))
+                {
+                    $rol=$memberLocal->status;
+                }
+            }
         }
         $local=ActivityPub::IsLocal($campaign['id']);
         return view('campaigns.show', compact('campaign','rol','local','members'));

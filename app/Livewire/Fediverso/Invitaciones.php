@@ -24,13 +24,13 @@ class Invitaciones extends Component
         $identidad = $ap->GetIdentidad();
         $id=$identidad->GetActivity()['id'];
         
-        // Verificar que la invitación es para el usuario actual
-        if ($member->object !== $id) {
+        // Verificar que es una invitación pendiente y para el usuario actual
+        if ($member->status !== 'Invite' || $member->object !== $id) {
             session()->flash('error', 'No tienes permiso para aceptar esta invitación');
             return;
         }
-        
-        // Cambiar el estado a 'editor'
+
+        // Cambiar el estado a 'editor' (dispara Accept saliente si la campaña es remota)
         $member->status = 'editor';
         $member->save();
         
@@ -51,13 +51,13 @@ class Invitaciones extends Component
         $identidad = $ap->GetIdentidad();
         $id = $identidad->GetActivity()['id'];
         
-        // Verificar que la invitación es para el usuario actual
-        if ($member->object !== $id) {
+        // Verificar que es una invitación pendiente y para el usuario actual
+        if ($member->status !== 'Invite' || $member->object !== $id) {
             session()->flash('error', 'No tienes permiso para rechazar esta invitación');
             return;
         }
-        
-        // Eliminar la invitación
+
+        // Eliminar la invitación (dispara Reject saliente si la campaña es remota)
         $member->delete();
         
         session()->flash('success', 'Invitación rechazada');

@@ -15,6 +15,11 @@
                                     {{ $campaign['name'] }}
                                 </a>
                                 <div>{{ '@' }}{{ $campaign['preferredUsername'] }}{{"@"}}{{ explode("/",$campaign['id'])[2] }}</div>
+                                @if ($rol == 'admin' || $rol == 'editor')
+                                    <div class="inline-block mt-1 px-2 py-0.5 rounded bg-indigo-600 text-white text-xs font-semibold">
+                                        {{ $rol === 'admin' ? 'Administrador' : 'Editor' }}
+                                    </div>
+                                @endif
                             </div>
                         </div>
                         <div class="text-white text-sm">
@@ -79,7 +84,7 @@
 
                     </div>
                     <div x-show="seccion=='informacion'" class="p-4">
-                        @if ($rol=='admin')
+                        @if ($rol=='admin' && $local)
                         <div class="w-full">
                             <a href="{{ route('campaigns.edit', $campaign['preferredUsername']) }}" class="btn btn-primary btn-xs">Editar</a>
                         </div>

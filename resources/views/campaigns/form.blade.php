@@ -31,7 +31,7 @@
         <x-label for="content" value="{{ __('Texto completo') }}" />
         <x-textarea id="content" class="block mt-1 w-full" name="content" required value="{!! old('content',$campaign->content) !!}" />
     </div>
-    @if (isset($equipos)))
+    @if (isset($equipos))
     <div class="mb-4">
         <label for="team_id" class="block text-sm font-medium text-gray-700">Creador de la campaña</label>
         <select name="team_id" id="team_id" 

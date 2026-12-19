@@ -440,7 +440,7 @@ class ActivityPub
     {
         #Log::info(print_r($idlist,1));
         if (is_string($idlist))
-            $col=$this->GetObjectByUrl($idlist,3);
+            $col=$this->GetObjectByUrl($idlist,1);
         else
             $col=$idlist;
         if (!is_array($col))
@@ -465,7 +465,7 @@ class ActivityPub
             if (isset($col['first'])) // puede ser que nos de el nº pero no estén visibles los elementos
             {
                 $x=$col['first'];
-                $col=$this->GetObjectByUrl($col['first']);
+                $col=$this->GetObjectByUrl($col['first'],1);
                 if (isset($col['error']))
                 {
                     if ($solocount) return "?";
@@ -480,7 +480,7 @@ class ActivityPub
 
                 while (isset($col['next']))
                 {
-                    $col=$this->GetObjectByUrl($col['next'],10);
+                    $col=$this->GetObjectByUrl($col['next'],1);
                     if (isset($col['error']))
                     {
                         if ($solocount) return "?";
@@ -524,6 +524,70 @@ class ActivityPub
             Log::error('3459749543');
             return false;
         }
+    }
+
+    /**
+     * Devuelve la lista de miembros (activos y pendientes) de una campaña
+     * remota junto con su rol, a partir de la colección members extendida
+     * con 'statuses' y 'pendingItems'.
+     */
+    public function GetMembersForAdmin($membersUrl)
+    {
+        $result = [];
+        $col = $this->GetObjectByUrl($membersUrl, 1);
+        if (!is_array($col) || isset($col['error'])) return $result;
+
+        $pages = [];
+        if (isset($col['first'])) {
+            $page = $this->GetObjectByUrl($col['first'], 1);
+            $guard = 0;
+            while (is_array($page) && !isset($page['error']) && $guard++ < 20) {
+                $pages[] = $page;
+                $next = $page['next'] ?? null;
+                if (!$next) break;
+                $page = $this->GetObjectByUrl($next, 1);
+            }
+        } else {
+            $pages[] = $col;
+        }
+
+        $items = [];
+        $pending = [];
+        $statuses = [];
+        foreach ($pages as $page) {
+            foreach (($page['statuses'] ?? []) as $k => $v) {
+                $statuses[$k] = $v;
+            }
+            foreach (($page['orderedItems'] ?? []) as $item) {
+                $id = is_array($item) ? ($item['id'] ?? null) : $item;
+                if ($id) $items[$id] = true;
+            }
+            foreach (($page['items'] ?? []) as $item) {
+                $id = is_array($item) ? ($item['id'] ?? null) : $item;
+                if ($id) $items[$id] = true;
+            }
+            foreach (($page['pendingItems'] ?? []) as $item) {
+                $id = is_array($item) ? ($item['id'] ?? null) : $item;
+                if ($id) $pending[$id] = true;
+            }
+        }
+
+        foreach (array_keys($items) as $id) {
+            $result[] = [
+                'object' => $id,
+                'status' => $statuses[$id] ?? 'editor',
+                'pending' => false,
+            ];
+        }
+        foreach (array_keys($pending) as $id) {
+            if (isset($items[$id])) continue;
+            $result[] = [
+                'object' => $id,
+                'status' => $statuses[$id] ?? 'Invite',
+                'pending' => true,
+            ];
+        }
+        return $result;
     }
 
 
@@ -573,80 +637,125 @@ class ActivityPub
                 return response()->json(['message' => 'Follow request received'],202);
             case 'Undo':
             {
-                switch ($activity["object"]["type"]) {
+                $undoObject = $activity['object'] ?? null;
+                $undoType = is_array($undoObject) ? ($undoObject['type'] ?? null) : null;
+                switch ($undoType) {
                     case 'Follow':
                         Apfollower::where('object', $activity['actor'])->where('actor', $this->user->GetActivity()['id'])->delete();
                         return response()->json(['message' => 'Follow request received'],202);
                     case 'Announce':
-                        Timeline::where('actor_id', $activity['actor'])->where('activity',$activity["object"]["id"])->delete();
-                        Announce::where('actor',$activity['actor'])->where('object',$activity['object']['object'])->delete();
+                        Timeline::where('actor_id', $activity['actor'])->where('activity',$undoObject['id'])->delete();
+                        Announce::where('actor',$activity['actor'])->where('object',$undoObject['object'])->delete();
                         return response()->json(['message' => 'Undo request received'],202);
                     case 'Like':
-                        Like::where('actor',$activity['actor'])->where('object',$activity["object"]["object"])->delete();
+                        Like::where('actor',$activity['actor'])->where('object',$undoObject['object'])->delete();
                         return response()->json(['message' => 'Undo request received'],202);
                     case 'Block':
-                        Log::info('undo block '.$activity['actor'].' '.$activity["object"]["object"]);
-                        Block::where('actor',$activity['actor'])->where('object',$activity["object"]["object"])->delete();
+                        Log::info('undo block '.$activity['actor'].' '.$undoObject['object']);
+                        Block::where('actor',$activity['actor'])->where('object',$undoObject['object'])->delete();
                         return response()->json(['message' => 'Undo request received'],202);
+                    case 'Invite':
+                        $invActor = MembershipFedi::idOf($undoObject['actor'] ?? null);
+                        $invObject = MembershipFedi::idOf($undoObject['object'] ?? null);
+                        $me = $this->user->GetActivity()['id'];
+                        if (!$invActor || !$invObject || $invActor !== $activity['actor'] || $invObject !== $me) {
+                            Log::warning('[INBOX-UNDO-INVITE] No autorizado');
+                            return response()->json(['error' => 'Unauthorized'],403);
+                        }
+                        $deleted = Member::where('actor', $invActor)->where('object', $me)->where('status', 'Invite')->delete();
+                        MembershipFedi::forgetMembersCache($invActor);
+                        Log::info("[INBOX-UNDO-INVITE] Invitación retirada por $invActor para $me (filas: $deleted)");
+                        return response()->json(['message' => 'Undo Invite'],202);
+                    case 'Join':
+                        $joinActor = MembershipFedi::idOf($undoObject['actor'] ?? null);
+                        $joinObject = MembershipFedi::idOf($undoObject['object'] ?? null);
+                        $me = $this->user->GetActivity()['id'];
+                        if (!$joinActor || !$joinObject || $joinActor !== $activity['actor'] || $joinObject !== $me) {
+                            Log::warning('[INBOX-UNDO-JOIN] No autorizado');
+                            return response()->json(['error' => 'Unauthorized'],403);
+                        }
+                        $deleted = Member::where('actor', $me)->where('object', $joinActor)->where('status', 'Join')->delete();
+                        MembershipFedi::forgetMembersCache($me);
+                        Log::info("[INBOX-UNDO-JOIN] Join retirado por $joinActor en $me (filas: $deleted)");
+                        return response()->json(['message' => 'Undo Join'],202);
                     default:
                         Log::info(print_r($activity,1));
-                        Log::info('Unknown activity type (undo): ' . $activity['type'] . '/' . $activity["object"]["type"]);
+                        Log::info('Unknown activity type (undo): ' . $activity['type'] . '/' . ($undoType ?? 'null'));
                         return response()->json(['message' => 'Unknow activity '.$activity['type']],202);
                 }
             }
             case 'Accept':
             {
-                switch ($activity["object"]["type"]) {
+                $acceptObject = $activity['object'] ?? null;
+                $acceptType = is_array($acceptObject) ? ($acceptObject['type'] ?? null) : null;
+                $me = $this->user->GetActivity()['id'];
+                switch ($acceptType) {
                     case 'Follow':
-                        Apfollowing::where('object', $activity['actor'])->where('actor', $this->user->GetActivity()['id'])->update(['accept' => true]);
+                        Apfollowing::where('object', $activity['actor'])->where('actor', $me)->update(['accept' => true]);
                         return response()->json(['message' => 'Accept'],202);
                     case 'Invite':
-                        Log::info(print_r($activity,1));
-                        Log::info('[INBOX-ACCEPT-INVITE] Recibida actividad Accept de Invite');
-                        Log::info('[INBOX-ACCEPT-INVITE] Actor que acepta: ' . $activity['actor']);
-                        Log::info('[INBOX-ACCEPT-INVITE] Object (Invite original): ' . json_encode($activity['object']));
-                        Log::info('[INBOX-ACCEPT-INVITE] Usuario receptor (inbox): ' . $this->user->slug);
-                        
-                        $updated = Member::where('object', $activity['actor'])
-                            ->where('actor', $this->user->GetActivity()['id'])
-                            ->update(['status' => 'editor']);
-                        
-                        Log::info('[INBOX-ACCEPT-INVITE] Registros actualizados: ' . $updated);
+                        $invActor = MembershipFedi::idOf($acceptObject['actor'] ?? null);
+                        $invObject = MembershipFedi::idOf($acceptObject['object'] ?? null);
+                        if (!$invActor || !$invObject || $invActor !== $me || $invObject !== $activity['actor'] || $invActor === $invObject) {
+                            Log::warning('[INBOX-ACCEPT-INVITE] No autorizado: ' . json_encode($activity));
+                            return response()->json(['error' => 'Unauthorized'],403);
+                        }
+                        $updated = Member::where('actor', $invActor)->where('object', $invObject)->where('status', 'Invite')->update(['status' => 'editor']);
+                        MembershipFedi::forgetMembersCache($invActor);
+                        Log::info("[INBOX-ACCEPT-INVITE] Invitación aceptada: $invObject en $invActor (filas: $updated)");
                         return response()->json(['message' => 'Accept'],202);
                     case 'Join':
-                        Members::where('actor', $activity['actor'])->where('object', $this->user->GetActivity()['id'])->update(['status' => 'editor']);
+                        $joinActor = MembershipFedi::idOf($acceptObject['actor'] ?? null);
+                        $joinObject = MembershipFedi::idOf($acceptObject['object'] ?? null);
+                        if (!$joinActor || !$joinObject || $joinActor !== $me || $joinObject !== $activity['actor'] || $joinActor === $joinObject) {
+                            Log::warning('[INBOX-ACCEPT-JOIN] No autorizado: ' . json_encode($activity));
+                            return response()->json(['error' => 'Unauthorized'],403);
+                        }
+                        $updated = Member::where('actor', $joinObject)->where('object', $joinActor)->where('status', 'Join')->update(['status' => 'editor']);
+                        MembershipFedi::forgetMembersCache($joinObject);
+                        Log::info("[INBOX-ACCEPT-JOIN] Join aceptado: $joinActor en $joinObject (filas: $updated)");
                         return response()->json(['message' => 'Accept'],202);
                     default:
                         Log::info(print_r($activity,1));
-                        Log::info('Unknown activity type: (accept)' . $activity['type'] . '/' . $activity["object"]["type"]);
-                        return response()->json(['message' => 'Unknow activity '.$activity['type'] . '/' . $activity["object"]["type"]],202);
+                        Log::info('Unknown activity type: (accept)' . $activity['type'] . '/' . ($acceptType ?? 'null'));
+                        return response()->json(['message' => 'Unknow activity '.$activity['type'] . '/' . ($acceptType ?? 'null')],202);
                 }
             }
             case 'Reject':
             {
-                switch ($activity["object"]["type"]) {
+                $rejectObject = $activity['object'] ?? null;
+                $rejectType = is_array($rejectObject) ? ($rejectObject['type'] ?? null) : null;
+                $me = $this->user->GetActivity()['id'];
+                switch ($rejectType) {
                     case 'Follow':
-                        Apfollowing::where('actor', $activity['actor'])->where('object', $this->user->GetActivity()['id'])->delete();
+                        Apfollowing::where('actor', $activity['actor'])->where('object', $me)->delete();
                         return response()->json(['message' => 'Accept'],202);
                     case 'Invite':
-                        Log::info('[INBOX-REJECT-INVITE] Recibida actividad Reject de Invite');
-                        Log::info('[INBOX-REJECT-INVITE] Actor que rechaza: ' . $activity['actor']);
-                        Log::info('[INBOX-REJECT-INVITE] Object (Invite original): ' . json_encode($activity['object']));
-                        Log::info('[INBOX-REJECT-INVITE] Usuario receptor (inbox): ' . $this->user->slug);
-                        
-                        $deleted = Member::where('object', $activity['actor'])
-                            ->where('actor', $this->user->GetActivity()['id'])
-                            ->delete();
-                        
-                        Log::info('[INBOX-REJECT-INVITE] Registros eliminados: ' . $deleted);
+                        $invActor = MembershipFedi::idOf($rejectObject['actor'] ?? null);
+                        $invObject = MembershipFedi::idOf($rejectObject['object'] ?? null);
+                        if (!$invActor || !$invObject || $invActor !== $me || $invObject !== $activity['actor']) {
+                            Log::warning('[INBOX-REJECT-INVITE] No autorizado');
+                            return response()->json(['error' => 'Unauthorized'],403);
+                        }
+                        $deleted = Member::where('actor', $invActor)->where('object', $invObject)->where('status', 'Invite')->delete();
+                        MembershipFedi::forgetMembersCache($invActor);
+                        Log::info("[INBOX-REJECT-INVITE] Invitación rechazada: $invObject en $invActor (filas: $deleted)");
                         return response()->json(['message' => 'Accept'],202);
                     case 'Join':
-                        Members::where('actor', $activity['actor'])->where('object', $this->user->GetActivity()['id'])->delete();
+                        $joinActor = MembershipFedi::idOf($rejectObject['actor'] ?? null);
+                        $joinObject = MembershipFedi::idOf($rejectObject['object'] ?? null);
+                        if (!$joinActor || !$joinObject || $joinActor !== $me || $joinObject !== $activity['actor']) {
+                            Log::warning('[INBOX-REJECT-JOIN] No autorizado');
+                            return response()->json(['error' => 'Unauthorized'],403);
+                        }
+                        $deleted = Member::where('actor', $joinObject)->where('object', $joinActor)->where('status', 'Join')->delete();
+                        MembershipFedi::forgetMembersCache($joinObject);
+                        Log::info("[INBOX-REJECT-JOIN] Join rechazado: $joinActor en $joinObject (filas: $deleted)");
                         return response()->json(['message' => 'Accept'],202);
                     default:
                         Log::info(print_r($activity,1));
-                        Log::info('Unknown activity type: (accept)' . $activity['type'] . '/' . $activity["object"]["type"]);
-                        return response()->json(['message' => 'Unknow activity '.$activity['type'] . '/' . $activity["object"]["type"]],202);
+                        Log::info('Unknown activity type: (reject)' . $activity['type'] . '/' . ($rejectType ?? 'null'));
+                        return response()->json(['message' => 'Unknow activity '.$activity['type'] . '/' . ($rejectType ?? 'null')],202);
                 }
             }
             case 'Create':
@@ -750,6 +859,52 @@ class ActivityPub
                 #Log::info('Petición de Delete '.print_r($activity,1));
             }
             case 'Update':
+                if (is_array($activity['object'] ?? null)
+                    && (($activity['object']['type'] ?? null) === 'CampaignMember')) {
+                    $updObj = $activity['object'];
+                    $updCampaign = MembershipFedi::idOf($updObj['campaign'] ?? null);
+                    $updMember = MembershipFedi::idOf($updObj['member'] ?? null);
+                    $updRole = $updObj['role'] ?? null;
+                    $sender = MembershipFedi::idOf($activity['actor'] ?? null);
+                    $me = $this->user->GetActivity()['id'];
+                    if (!$updCampaign || !$updMember || !$sender || !in_array($updRole, ['admin', 'editor'], true)) {
+                        Log::warning('[INBOX-MEMBER-UPDATE] Actividad inválida: ' . json_encode($activity));
+                        return response()->json(['error' => 'Invalid Update'],400);
+                    }
+                    if ($updCampaign === $sender) {
+                        // Actualización de rol emitida por la propia campaña hacia el member local.
+                        if ($updMember !== $me) {
+                            Log::warning('[INBOX-MEMBER-UPDATE] No dirigido a este inbox: ' . json_encode($activity));
+                            return response()->json(['error' => 'Unauthorized'],403);
+                        }
+                        $updated = Member::where('actor', $updCampaign)
+                            ->where('object', $updMember)
+                            ->update(['status' => $updRole]);
+                        MembershipFedi::forgetMembersCache($updCampaign);
+                        Log::info("[INBOX-MEMBER-UPDATE] Rol actualizado: $updMember => $updRole en $updCampaign (filas: $updated)");
+                        return response()->json(['message' => 'Ok'],200);
+                    }
+                    // Acción delegada: un administrador remoto modifica el rol en la campaña local.
+                    if ($updCampaign !== $me || !MembershipFedi::isCampaignAdmin($me, $sender)) {
+                        Log::warning('[INBOX-MEMBER-UPDATE] Admin no autorizado: ' . json_encode($activity));
+                        return response()->json(['error' => 'Unauthorized'],403);
+                    }
+                    $member = Member::where('actor', $me)->where('object', $updMember)->first();
+                    if (!$member) {
+                        return response()->json(['error' => 'Member not found'],404);
+                    }
+                    if ($member->status === 'admin' && $updRole !== 'admin') {
+                        $admins = Member::where('actor', $me)->where('status', 'admin')->count();
+                        if ($admins <= 1) {
+                            return response()->json(['error' => 'Cannot remove last admin'],409);
+                        }
+                    }
+                    $member->status = $updRole;
+                    $member->save();
+                    MembershipFedi::forgetMembersCache($me);
+                    Log::info("[INBOX-MEMBER-UPDATE-REQUEST] $sender cambió $updMember a $updRole en $me");
+                    return response()->json(['message' => 'Ok'],200);
+                }
                 if (isset($activity['object']['id']))
                 {
                     Cache::forget($activity['object']['id']);
@@ -761,111 +916,168 @@ class ActivityPub
             // Lo dejamos así mientras terminamos los replys, y esto lo haremos después cuando hagamos todo lo de 
             // federar los miembros de las campañas
             case 'Invite':
-                Log::info('[INBOX-INVITE] Recibida actividad Invite');
-                Log::info('[INBOX-INVITE] Actor (campaña): ' . $activity['actor']);
-                Log::info('[INBOX-INVITE] Object (equipo): ' . $activity['object']);
-                Log::info('[INBOX-INVITE] Usuario receptor (inbox): ' . $this->user->slug);
-                Log::info('[INBOX-INVITE] Actividad completa: ' . json_encode($activity));
-                
+                $inviteActor = MembershipFedi::idOf($activity['actor'] ?? null);
+                $inviteObject = MembershipFedi::idOf($activity['object'] ?? null);
+                $me = $this->user->GetActivity()['id'];
+                if (!$inviteActor || !$inviteObject) {
+                    return response()->json(['error' => 'Invalid Invite'],400);
+                }
+                // Invitación delegada: un administrador remoto invita en nombre de esta campaña local.
+                if ($inviteActor !== $me
+                    && MembershipFedi::targetBelongsToActor($activity['target'] ?? null, $me)
+                    && MembershipFedi::isCampaignAdmin($me, $inviteActor)) {
+                    $existing = Member::where('actor', $me)->where('object', $inviteObject)->first();
+                    if (!$existing) {
+                        Member::create([
+                            'actor' => $me,
+                            'object' => $inviteObject,
+                            'status' => 'Invite',
+                        ]);
+                        MembershipFedi::forgetMembersCache($me);
+                        Log::info("[INBOX-INVITE-REQUEST] $inviteActor invitó a $inviteObject a $me");
+                        return response()->json(['message' => 'OK'],202);
+                    }
+                    Log::info("[INBOX-INVITE-REQUEST] $inviteObject ya existe en $me; se ignora la invitación");
+                    return response()->json(['message' => 'OK'],200);
+                }
+                if ($inviteObject !== $me) {
+                    Log::warning('[INBOX-INVITE] Invitación no dirigida a este inbox');
+                    return response()->json(['error' => 'Unauthorized'],403);
+                }
+                if (isset($activity['target']) && !MembershipFedi::targetBelongsToActor($activity['target'], $inviteActor)) {
+                    Log::warning('[INBOX-INVITE] target inválido');
+                    return response()->json(['error' => 'Invalid target'],400);
+                }
                 $member = Member::firstOrCreate([
-                    'actor'=>$activity['actor'],
-                    'object'=>$activity['object'],
+                    'actor' => $inviteActor,
+                    'object' => $inviteObject,
                 ], [
-                    'status'=>'Invite'
+                    'status' => 'Invite',
                 ]);
+                if (!$member->wasRecentlyCreated && $member->status !== 'Invite') {
+                    // La campaña remota está reinvitando: sincronizamos el estado pendiente.
+                    Member::whereKey($member->id)->update(['status' => 'Invite']);
+                    $member->status = 'Invite';
+                    Log::info('[INBOX-INVITE] Invitación re-sincronizada para ID: ' . $member->id);
+                }
+                MembershipFedi::forgetMembersCache($inviteActor);
                 Log::info('[INBOX-INVITE] Member creado/encontrado con ID: ' . $member->id);
-                
                 return response()->json(['message' => 'OK'],200);
             case 'Join':
+                $joinActor = MembershipFedi::idOf($activity['actor'] ?? null);
+                $joinObject = MembershipFedi::idOf($activity['object'] ?? null);
+                $me = $this->user->GetActivity()['id'];
+                if (!$joinActor || !$joinObject || $joinObject !== $me) {
+                    Log::warning('[INBOX-JOIN] Join no dirigido a este inbox');
+                    return response()->json(['error' => 'Unauthorized'],403);
+                }
                 Member::firstOrCreate([
-                    'actor'=>$activity['object'],
-                    'object'=>$activity['actor'],
+                    'actor' => $joinObject,
+                    'object' => $joinActor,
                 ], [
-                    'status'=>'Join'
+                    'status' => 'Join',
                 ]);
+                MembershipFedi::forgetMembersCache($joinObject);
+                Log::info("[INBOX-JOIN] Solicitud de $joinActor para $joinObject");
                 return response()->json(['message' => 'OK'],200);
             case 'Add':
-                // Sincronizar miembros de campañas
-                if (isset($activity['target']))
-                {
-                    // Verificar si el target es una colección de members
-                    if (strpos($activity['target'], '/members') !== false)
-                    {
-                        // Extraer el slug de la campaña del actor
-                        $campaignSlug = basename($activity['actor']);
-                        $campaign = \App\Models\Campaign::where('slug', $campaignSlug)->first();
-                        
-                        if ($campaign)
-                        {
-                            // Verificar que el usuario actual es admin de esta campaña
-                            $isAdmin = \App\Models\Member::where('actor', $campaign->GetActivity()['id'])
-                                ->where('object', $this->user->GetActivity()['id'])
-                                ->where('status', 'admin')
-                                ->exists();
-                            
-                            if ($isAdmin)
-                            {
-                                // Añadir el miembro si no existe
-                                \App\Models\Member::firstOrCreate([
-                                    'actor' => $activity['actor'],
-                                    'object' => $activity['object'],
-                                ], [
-                                    'status' => 'editor' // Por defecto editor, se puede ajustar
-                                ]);
-                                
-                                Log::info("Miembro añadido a campaña: {$activity['object']} -> {$activity['actor']}");
-                                return response()->json(['message' => 'Member added'],200);
-                            }
-                            else
-                            {
-                                Log::warning("Usuario no autorizado para recibir Add de members");
-                                return response()->json(['error' => 'Unauthorized'],403);
-                            }
-                        }
-                    }
+                $addActor = MembershipFedi::idOf($activity['actor'] ?? null);
+                $addObject = MembershipFedi::idOf($activity['object'] ?? null);
+                if (!$addActor || !$addObject) {
+                    Log::warning('[INBOX-ADD] Actividad Add inválida');
+                    return response()->json(['error' => 'Invalid Add'],400);
                 }
-                Log::info(print_r($activity,1));
-                Log::info($activity['type']." ".$activity['object']." a la colección ".$activity['target']);
+                $me = $this->user->GetActivity()['id'];
+                $addRole = in_array($activity['role'] ?? null, ['admin', 'editor'], true) ? $activity['role'] : 'editor';
+                // Añadido delegado: un administrador remoto añade a alguien a esta campaña local.
+                if ($addActor !== $me
+                    && MembershipFedi::targetBelongsToActor($activity['target'] ?? null, $me)
+                    && MembershipFedi::isCampaignAdmin($me, $addActor)) {
+                    $member = Member::where('actor', $me)->where('object', $addObject)->first();
+                    if (!$member) {
+                        $member = new Member(['actor' => $me, 'object' => $addObject, 'status' => $addRole]);
+                        $member->save();
+                    } elseif (!in_array($member->status, ['admin', 'editor'], true) || $member->status !== $addRole) {
+                        $member->status = $addRole;
+                        $member->save();
+                    }
+                    MembershipFedi::forgetMembersCache($me);
+                    Log::info("[INBOX-ADD-REQUEST] $addActor añadió $addObject a $me (rol $addRole)");
+                    return response()->json(['message' => 'OK'],200);
+                }
+                if (!MembershipFedi::targetBelongsToActor($activity['target'] ?? null, $addActor)) {
+                    Log::warning('[INBOX-ADD] Actividad Add inválida');
+                    return response()->json(['error' => 'Invalid Add'],400);
+                }
+                if ($addObject !== $me) {
+                    Log::info("[INBOX-ADD] Ignorado: $addObject no es este inbox ($me)");
+                    return response()->json(['message' => 'OK'],200);
+                }
+                $member = Member::firstOrCreate([
+                    'actor' => $addActor,
+                    'object' => $addObject,
+                ], [
+                    'status' => $addRole,
+                ]);
+                if (!$member->wasRecentlyCreated && $member->status !== $addRole) {
+                    Member::whereKey($member->id)->update(['status' => $addRole]);
+                    $member->status = $addRole;
+                }
+                MembershipFedi::forgetMembersCache($addActor);
+                Log::info("[INBOX-ADD] Miembro añadido: $addObject en $addActor (rol: $addRole)");
                 return response()->json(['message' => 'OK'],200);
             case 'Remove':
-                // Sincronizar eliminación de miembros de campañas
-                if (isset($activity['target']))
-                {
-                    // Verificar si el target es una colección de members
-                    if (strpos($activity['target'], '/members') !== false)
-                    {
-                        // Extraer el slug de la campaña del actor
-                        $campaignSlug = basename($activity['actor']);
-                        $campaign = \App\Models\Campaign::where('slug', $campaignSlug)->first();
-                        
-                        if ($campaign)
-                        {
-                            // Verificar que el usuario actual es admin de esta campaña
-                            $isAdmin = \App\Models\Member::where('actor', $campaign->GetActivity()['id'])
-                                ->where('object', $this->user->GetActivity()['id'])
-                                ->where('status', 'admin')
-                                ->exists();
-                            
-                            if ($isAdmin)
-                            {
-                                // Eliminar el miembro
-                                \App\Models\Member::where('actor', $activity['actor'])
-                                    ->where('object', $activity['object'])
-                                    ->delete();
-                                
-                                Log::info("Miembro eliminado de campaña: {$activity['object']} <- {$activity['actor']}");
-                                return response()->json(['message' => 'Member removed'],200);
-                            }
-                            else
-                            {
-                                Log::warning("Usuario no autorizado para recibir Remove de members");
-                                return response()->json(['error' => 'Unauthorized'],403);
-                            }
+                $remActor = MembershipFedi::idOf($activity['actor'] ?? null);
+                $remObject = MembershipFedi::idOf($activity['object'] ?? null);
+                if (!$remActor || !$remObject) {
+                    Log::warning('[INBOX-REMOVE] Actividad Remove inválida');
+                    return response()->json(['error' => 'Invalid Remove'],400);
+                }
+                $me = $this->user->GetActivity()['id'];
+                // Eliminación delegada: un administrador remoto expulsa a alguien de esta campaña local.
+                if ($remActor !== $me
+                    && MembershipFedi::targetBelongsToActor($activity['target'] ?? null, $me)
+                    && MembershipFedi::isCampaignAdmin($me, $remActor)) {
+                    $members = Member::where('actor', $me)->where('object', $remObject)->get();
+                    if ($members->isEmpty()) {
+                        return response()->json(['message' => 'OK'],200);
+                    }
+                    if ($members->contains(fn ($m) => $m->status === 'admin')) {
+                        $admins = Member::where('actor', $me)->where('status', 'admin')->count();
+                        if ($admins <= 1) {
+                            return response()->json(['error' => 'Cannot remove last admin'],409);
                         }
                     }
+                    foreach ($members as $member) {
+                        $member->delete();
+                    }
+                    MembershipFedi::forgetMembersCache($me);
+                    Log::info("[INBOX-REMOVE-REQUEST] $remActor eliminó $remObject de $me");
+                    return response()->json(['message' => 'OK'],200);
                 }
-                Log::info(print_r($activity,1));
-                Log::info($activity['type']." ".$activity['object']." de la colección ".$activity['target']);
+                if (!MembershipFedi::targetBelongsToActor($activity['target'] ?? null, $remActor)) {
+                    Log::warning('[INBOX-REMOVE] Actividad Remove inválida');
+                    return response()->json(['error' => 'Invalid Remove'],400);
+                }
+                if ($remObject !== $me && $remActor !== $me) {
+                    Log::info("[INBOX-REMOVE] Ignorado: $remObject no es este inbox ($me)");
+                    return response()->json(['message' => 'OK'],200);
+                }
+                $deleted = Member::where('actor', $remActor)->where('object', $remObject)->delete();
+                MembershipFedi::forgetMembersCache($remActor);
+                Log::info("[INBOX-REMOVE] Miembro eliminado: $remObject de $remActor (filas: $deleted)");
+                return response()->json(['message' => 'OK'],200);
+            case 'Leave':
+                $leaveActor = MembershipFedi::idOf($activity['actor'] ?? null);
+                $leaveObject = MembershipFedi::idOf($activity['object'] ?? null);
+                $me = $this->user->GetActivity()['id'];
+                if (!$leaveActor || !$leaveObject || $leaveObject !== $me) {
+                    Log::warning('[INBOX-LEAVE] Leave no dirigido a este inbox');
+                    return response()->json(['error' => 'Unauthorized'],403);
+                }
+                $deleted = Member::where('actor', $leaveObject)->where('object', $leaveActor)->delete();
+                MembershipFedi::forgetMembersCache($leaveObject);
+                Log::info("[INBOX-LEAVE] $leaveActor salió de $leaveObject (filas: $deleted)");
                 return response()->json(['message' => 'OK'],200);
             case 'Dislike':
                 Log::info("inbox dislike (pendiente de implementear)");

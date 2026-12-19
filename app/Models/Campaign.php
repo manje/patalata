@@ -57,20 +57,33 @@ class Campaign extends Model
     public function Rol($user)
     {
         if (!$user) return false;
-        $rol=Member::where('object',$user->GetActivity()['id'])->where('object',$this->GetActivity()['id'])->first();
-            $equipos = $user->allTeams();
-            foreach ($equipos as $t)
-            {
-                $getrol=Member::where('object',$t->GetActivity()['id'])->where('actor',$this->GetActivity()['id'])->first();
-                if ($getrol)
-                {
-                    if ($rol!='admin')
-                        $rol=$getrol->status;
-                    if ($getrol->status=='admin')
-                        $rol=$getrol->status;
 
+        $campaignId = $this->GetActivity()['id'];
+        $rol = false;
+
+        // Membresía directa del usuario (Person) en la campaña.
+        $directa = Member::where('actor', $campaignId)
+            ->where('object', $user->GetActivity()['id'])
+            ->first();
+        if ($directa) {
+            $rol = $directa->status;
+        }
+
+        // Membresía a través de los equipos (Group) del usuario.
+        foreach ($user->allTeams() as $t) {
+            $getrol = Member::where('actor', $campaignId)
+                ->where('object', $t->GetActivity()['id'])
+                ->first();
+            if ($getrol) {
+                if ($rol !== 'admin' && in_array($getrol->status, ['admin', 'editor'], true)) {
+                    $rol = $getrol->status;
+                }
+                if ($getrol->status === 'admin') {
+                    $rol = 'admin';
                 }
             }
+        }
+
         return $rol;
     }
 

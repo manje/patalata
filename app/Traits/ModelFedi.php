@@ -91,94 +91,9 @@ trait ModelFedi
                     }
                 }
             }
-            if ($model->APtype=='Collection')
-            {
-                $idmodelo=Str::plural(class_basename($model));
-                Log::info("modelo: $idmodelo");
-                if ($idmodelo=='Members')
-                {
-                    if ($model->status=='Join')
-                    {
-                        if  ( parse_url(config('app.url'), PHP_URL_HOST) != parse_url($model->object, PHP_URL_HOST))
-                        {
-                            $activity=[
-                                '@context' => 'https://www.w3.org/ns/activitystreams',
-                                'type' => 'Join ',
-                                'actor' => $model->object, // equipo
-                                'object' => $model->actor, // campaña
-                                'to' => [$model->object]
-                            ];
-                            $user=explode("/", $model->object);
-                            $user=ActivityPub::GetIdentidadBySlug(array_pop($user));
-                            Queue::push(new EnviarActividadToActor($user,$model->actor,$activity));
-                        }
-                    }
-                    if ($model->status=='Invite')
-                    {
-                        Log::info('[INVITE-CREATE] Se crea un Invite en la base de datos');
-                        Log::info('[INVITE-CREATE] Actor (campaña): ' . $model->actor);
-                        Log::info('[INVITE-CREATE] Object (equipo): ' . $model->object);
-                        
-                        if  ( parse_url(config('app.url'), PHP_URL_HOST) != parse_url($model->object, PHP_URL_HOST))
-                        {
-                            Log::info('[INVITE-CREATE] El equipo es remoto, preparando envío de actividad Invite');
-                            $activity=[
-                                '@context' => 'https://www.w3.org/ns/activitystreams',
-                                'type' => 'Invite',
-                                'actor' => $model->actor, // campaña
-                                'object' => $model->object, // equipo
-                                'to' => [$model->object]
-                            ];
-                            Log::info('[INVITE-CREATE] Actividad preparada: ' . json_encode($activity));
-                            
-                            $user=explode("/", $model->actor);
-                            $user=ActivityPub::GetIdentidadBySlug(array_pop($user));
-                            Log::info('[INVITE-CREATE] Usuario/Campaña que envía: ' . ($user ? $user->slug : 'NULL'));
-                            
-                            Queue::push(new EnviarActividadToActor($user,$model->object,$activity));
-                            Log::info('[INVITE-CREATE] Job EnviarActividadToActor añadido a la cola');
-                        }
-                        else
-                        {
-                            Log::info('[INVITE-CREATE] El equipo es local, no se envía actividad remota');
-                        }
-                    }
-                    
-                    // Si se añade un miembro con status admin o editor, notificar a todos los admins
-                    if (($model->status=='admin') || ($model->status=='editor'))
-                    {
-                        $campaign = \App\Models\Campaign::where('slug', basename($model->actor))->first();
-                        if ($campaign)
-                        {
-                            $admins = $campaign->GetAdmins();
-                            $activity=[
-                                '@context' => 'https://www.w3.org/ns/activitystreams',
-                                'type' => 'Add',
-                                'actor' => $model->actor, // campaña
-                                'object' => $model->object, // equipo añadido
-                                'target' => route('activitypub.members', ['slug' => $campaign->slug])
-                            ];
-                            $user = ActivityPub::GetIdentidadBySlug($campaign->slug);
-                            foreach ($admins as $admin)
-                            {
-                                // No enviar al mismo equipo que se está añadiendo
-                                if ($admin != $model->object)
-                                {
-                                    // Solo enviar a admins en otros hosts
-                                    if (parse_url(config('app.url'), PHP_URL_HOST) != parse_url($admin, PHP_URL_HOST))
-                                    {
-                                        Queue::push(new EnviarActividadToActor($user, $admin, $activity));
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                }
-
+            if ($model instanceof \App\Models\Member) {
+                \App\ActivityPub\MembershipFedi::created($model);
             }
-            
-
         });
 
         static::deleting(function ($model) {
@@ -237,97 +152,8 @@ trait ModelFedi
                 }
             }
 
-            if ($model->APtype=='Collection')
-            {
-                $idmodelo=Str::plural(class_basename($model));
-                Log::info("modelo: $idmodelo");
-                if ($idmodelo=='Members')
-                {
-                    if ($model->status=='Invite')
-                    {
-                        Log::info('[INVITE-REJECT] Se rechaza/elimina un Invite');
-                        Log::info('[INVITE-REJECT] Actor (campaña): ' . $model->actor);
-                        Log::info('[INVITE-REJECT] Object (equipo): ' . $model->object);
-                        
-                        if ( parse_url(config('app.url'), PHP_URL_HOST) != parse_url($model->actor, PHP_URL_HOST))
-                        {
-                            Log::info('[INVITE-REJECT] La campaña es remota, enviando Reject');
-                            $activity=[
-                                '@context' => 'https://www.w3.org/ns/activitystreams',
-                                'type' => 'Reject',
-                                'actor' => $model->object, // equipo
-                                'object' => [
-                                    'type' => 'Invite',
-                                    'actor' => $model->actor, // campaña
-                                    'object' => $model->object, // equipo
-                                ],
-                                'to' => [$model->actor]
-                            ];
-                            Log::info('[INVITE-REJECT] Actividad Reject preparada: ' . json_encode($activity));
-                            
-                            $user=explode("/", $model->object);
-                            $user=ActivityPub::GetIdentidadBySlug(array_pop($user));
-                            Log::info('[INVITE-REJECT] Equipo que rechaza: ' . ($user ? $user->slug : 'NULL'));
-                            
-                            Queue::push(new EnviarActividadToActor($user,$model->actor,$activity));
-                            Log::info('[INVITE-REJECT] Job EnviarActividadToActor añadido a la cola');
-                        }
-                        else
-                        {
-                            Log::info('[INVITE-REJECT] La campaña es local, no se envía actividad remota');
-                        }
-                    }
-                    if ($model->status=='Join')
-                    {
-                        if ( parse_url(config('app.url'), PHP_URL_HOST) != parse_url($model->object, PHP_URL_HOST))
-                        {
-                            $activity=[
-                                '@context' => 'https://www.w3.org/ns/activitystreams',
-                                'type' => 'Reject',
-                                'actor' => $model->actor, // campaña
-                                'object' => [
-                                    'type' => 'Join',
-                                    'actor' => $model->object, // equipo
-                                    'object' => $model->actor, // campaña
-                                ],
-                                'to' => [$model->object]
-                            ];
-                            $user=explode("/", $model->actor);
-                            $user=ActivityPub::GetIdentidadBySlug(array_pop($user));
-                            Queue::push(new EnviarActividadToActor($user,$model->object,$activity));
-                        }
-                    }
-                    
-                    // Si se elimina un miembro con status admin o editor, notificar a todos los admins
-                    if (($model->status=='admin') || ($model->status=='editor'))
-                    {
-                        $campaign = \App\Models\Campaign::where('slug', basename($model->actor))->first();
-                        if ($campaign)
-                        {
-                            $admins = $campaign->GetAdmins();
-                            $activity=[
-                                '@context' => 'https://www.w3.org/ns/activitystreams',
-                                'type' => 'Remove',
-                                'actor' => $model->actor, // campaña
-                                'object' => $model->object, // equipo eliminado
-                                'target' => route('activitypub.members', ['slug' => $campaign->slug])
-                            ];
-                            $user = ActivityPub::GetIdentidadBySlug($campaign->slug);
-                            foreach ($admins as $admin)
-                            {
-                                // No enviar al mismo equipo que se está eliminando
-                                if ($admin != $model->object)
-                                {
-                                    // Solo enviar a admins en otros hosts
-                                    if (parse_url(config('app.url'), PHP_URL_HOST) != parse_url($admin, PHP_URL_HOST))
-                                    {
-                                        Queue::push(new EnviarActividadToActor($user, $admin, $activity));
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
+            if ($model instanceof \App\Models\Member) {
+                \App\ActivityPub\MembershipFedi::deleting($model);
             }
         });
 
@@ -348,76 +174,8 @@ trait ModelFedi
                 $user=$model->User();
                 Queue::push(new DistribuirFedi(false,$user,$json));
             }
-            if ($model->APtype=='Collection')
-            {
-                $idmodelo=Str::plural(class_basename($model));
-                Log::info("modelo: $idmodelo");
-                if ($idmodelo=='Members')
-                {
-                    $old=$model->getOriginal('actividad');
-                    if ($old!=$model->status)
-                    {
-                        if (($model->status=='admin') || ($model->status=='editor'))
-                        {
-                            if ($old=='Invite')
-                            {
-                                Log::info('[INVITE-ACCEPT] Cambiando status de Invite a ' . $model->status);
-                                Log::info('[INVITE-ACCEPT] Actor (campaña): ' . $model->actor);
-                                Log::info('[INVITE-ACCEPT] Object (equipo): ' . $model->object);
-                                
-                                // El equipo (object) debe ser local y la campaña (actor) remota
-                                if ( parse_url(config('app.url'), PHP_URL_HOST) == parse_url($model->object, PHP_URL_HOST) &&
-                                     parse_url(config('app.url'), PHP_URL_HOST) != parse_url($model->actor, PHP_URL_HOST))
-                                {
-                                    Log::info('[INVITE-ACCEPT] El equipo es local y la campaña es remota, enviando Accept');
-                                    $activity=[
-                                        '@context' => 'https://www.w3.org/ns/activitystreams',
-                                        'type' => 'Accept',
-                                        'actor' => $model->object, // equipo
-                                        'object' => [
-                                            'type' => 'Invite',
-                                            'actor' => $model->actor, // campaña
-                                            'object' => $model->object, // equipo
-                                        ],
-                                        'to' => [$model->actor]
-                                    ];
-                                    Log::info('[INVITE-ACCEPT] Actividad Accept preparada: ' . json_encode($activity));
-                                    
-                                    $user=explode("/", $model->object);
-                                    $user=ActivityPub::GetIdentidadBySlug(array_pop($user));
-                                    Log::info('[INVITE-ACCEPT] Equipo que acepta: ' . ($user ? $user->slug : 'NULL'));
-                                    
-                                    Queue::push(new EnviarActividadToActor($user,$model->actor,$activity));
-                                    Log::info('[INVITE-ACCEPT] Job EnviarActividadToActor añadido a la cola');
-                                }
-                                else
-                                {
-                                    Log::info('[INVITE-ACCEPT] No se cumplen las condiciones para enviar Accept (equipo debe ser local y campaña remota)');
-                                }
-                            }
-                            if ($old=='Join')
-                            {
-                                if ( parse_url(config('app.url'), PHP_URL_HOST) != parse_url($model->object, PHP_URL_HOST))
-                                {
-                                    $activity=[
-                                        '@context' => 'https://www.w3.org/ns/activitystreams',
-                                        'type' => 'Accept',
-                                        'actor' => $model->actor, // campaña
-                                        'object' => [
-                                            'type' => 'Join',
-                                            'actor' => $model->object, // equipo
-                                            'object' => $model->actor, // campaña
-                                        ],
-                                        'to' => [$model->object]
-                                    ];
-                                    $user=explode("/", $model->actor);
-                                    $user=ActivityPub::GetIdentidadBySlug(array_pop($user));
-                                    Queue::push(new EnviarActividadToActor($user,$this->object,$activity));
-                                }
-                            }
-                        }
-                    }
-                }
+            if ($model instanceof \App\Models\Member) {
+                \App\ActivityPub\MembershipFedi::updating($model);
             }
         });
         
@@ -761,7 +519,7 @@ trait ModelFedi
         return $user;
     }
 
-    public function Collection($listado,$url,$desc=true): JsonResponse
+    public function Collection($listado,$url,$desc=true,$extra=[]): JsonResponse
     {
         if (!(Request::has('page'))) {
             $total=$listado->count();
@@ -794,6 +552,8 @@ trait ModelFedi
             $col['next'] = $res->nextPageUrl(); // URL para la página siguiente
         if (!$res->onFirstPage())
             $col['prev'] = $res->previousPageUrl(); // URL para la página anterior
+        if (!empty($extra))
+            $col = array_merge($col, $extra);
         return response()->json($col, 200, ['Content-Type' => 'application/activity+json']);
     }
 
