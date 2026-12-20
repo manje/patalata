@@ -34,7 +34,7 @@ class HTTPSignature {
     $signature = base64_encode($signature);
 
     $signatureHeader = 'keyId="'.
-      route('activitypub.actor', ['slug' => $user->slug])
+      route('activitypub.actor', ['slug' => $user->slug]) . '#main-key'
       .'",headers="'.$signedHeaders.'",algorithm="rsa-sha256",signature="'.$signature.'"';
 
 
