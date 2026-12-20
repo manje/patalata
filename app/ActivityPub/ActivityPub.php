@@ -234,8 +234,9 @@ class ActivityPub
                     if ($url)
                     {
                         $actor=$this->GetActorByUrl($url);
-                        if (!(isset($actor['error'])))
-                            Cache::put($dica,$actor,3600*24*15);
+                        if (!is_array($actor) || isset($actor['error']) || empty($actor['id']))
+                            return false;
+                        Cache::put($dica,$actor,3600*24*15);
                         return $actor;
                     }
                 }

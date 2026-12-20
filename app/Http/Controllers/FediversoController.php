@@ -54,19 +54,20 @@ class FediversoController extends Controller
         if (count($name)==2)
         {
             $actor=$ap->GetActorByUsername($slug);
-            if (!$actor)
+            if (!is_array($actor) || isset($actor['error']) || empty($actor['id']))
             {
                 return response()->json('Usuario no encontrado', 404);
             }
+            $bloqueado=false;
+            $tehabloqueado=false;
             if ($this->identidad)
             {
-                $bloqueado=Block::where('actor',$this->identidad->GetActivity()['id'])->where('object',$actor['id'])->first();
-                $tehabloqueado=Block::where('actor',$actor['id'])->where('object',$this->identidad->GetActivity()['id'])->first();
-            }
-            else
-            {
-                $bloqueado=false;
-                $tehabloqueado=false;
+                $identidadActividad=$this->identidad->GetActivity();
+                if (is_array($identidadActividad) && !empty($identidadActividad['id']))
+                {
+                    $bloqueado=Block::where('actor',$identidadActividad['id'])->where('object',$actor['id'])->first();
+                    $tehabloqueado=Block::where('actor',$actor['id'])->where('object',$identidadActividad['id'])->first();
+                }
             }
             if (!empty($actor['campaign'] ?? false))
             {
