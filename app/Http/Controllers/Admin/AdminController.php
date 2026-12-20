@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Block;
+use App\Models\ModerationRule;
 use App\Models\Territory;
 use App\Models\User;
 use App\Services\TerritoryImporter;
@@ -24,7 +25,7 @@ class AdminController extends Controller
         $this->autorizarAdmin();
         return view('admin.index', [
             'territoriesCount' => Territory::count(),
-            'blocksCount' => Block::count(),
+            'moderationCount' => ModerationRule::count(),
             'usersCount' => User::count(),
         ]);
     }
@@ -149,6 +150,51 @@ class AdminController extends Controller
         $this->autorizarAdmin();
         $block->delete();
         return redirect()->route('admin.blocks.index')->with('status', 'Bloqueo eliminado');
+    }
+
+    public function moderation()
+    {
+        $this->autorizarAdmin();
+        $rules = ModerationRule::latest()->paginate(50);
+        return view('admin.moderation.index', compact('rules'));
+    }
+
+    public function moderationStore(Request $request)
+    {
+        $this->autorizarAdmin();
+        $data = $request->validate([
+            'action' => 'required|in:block,mute',
+            'target_type' => 'required|in:profile,post,instance',
+            'target' => 'required|string|max:2048',
+            'reason' => 'nullable|string|max:1000',
+        ]);
+        $target = trim($data['target']);
+        if ($data['target_type'] === 'instance') {
+            $target = ModerationRule::hostOf($target) ?: strtolower(trim($target, '/'));
+        }
+        $rule = ModerationRule::firstOrCreate(
+            [
+                'action' => $data['action'],
+                'target_type' => $data['target_type'],
+                'target' => $target,
+            ],
+            [
+                'reason' => $data['reason'] ?? null,
+                'created_by' => Auth::id(),
+            ]
+        );
+        if (!$rule->wasRecentlyCreated && !empty($data['reason'])) {
+            $rule->reason = $data['reason'];
+            $rule->save();
+        }
+        return redirect()->route('admin.moderation.index')->with('status', 'Regla de moderación guardada');
+    }
+
+    public function moderationDestroy(ModerationRule $rule)
+    {
+        $this->autorizarAdmin();
+        $rule->delete();
+        return redirect()->route('admin.moderation.index')->with('status', 'Regla de moderación eliminada');
     }
 
     public function users()

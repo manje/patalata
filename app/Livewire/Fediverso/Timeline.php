@@ -31,7 +31,15 @@ class Timeline extends Component
         $this->ap = new ActivityPub($this->user);
     }
 
-    public function mount($actor=false)
+        private function permitida($a): bool
+    {
+        if (!is_array($a) || empty($a['id'])) return false;
+        $actor = $a['attributedTo'] ?? ($a['actor'] ?? null);
+        if (is_array($actor)) $actor = $actor['id'] ?? (is_string($actor[0] ?? null) ? $actor[0] : null);
+        return !\App\Models\ModerationRule::hidesPost($a['id'], is_string($actor) ? $actor : null);
+    }
+
+public function mount($actor=false)
     {
         if ($actor)
         {
@@ -55,7 +63,7 @@ class Timeline extends Component
                 else
                     $a=$v;
 
-                if (isset($a['id']))
+                if (isset($a['id']) && $this->permitida($a))
                     $this->timeline[]=['id'=>$a['id'],'serial'=>$this->serial,'act'=>$a];
 
             }
@@ -67,7 +75,7 @@ class Timeline extends Component
             foreach ($list as $item)
             {
                 $a=$this->ap->GetObjectByUrl($item->activity);
-                if (isset($a['id']))
+                if (isset($a['id']) && $this->permitida($a))
                 {
                     $this->timeline[]=['id'=>$a['id'],'serial'=>$this->serial,'act'=>$a];
                 }
@@ -113,7 +121,7 @@ class Timeline extends Component
                 {
                     if ($this->siguienteprimero===false) $this->siguienteprimero=$item;
                     $a=$this->ap->GetObjectByUrl($item->activity);
-                    if (isset($a['id']))
+                    if (isset($a['id']) && $this->permitida($a))
                     {
                         $this->nuevaslist[]=['id'=>$a['id'],'serial'=>$this->serial,'act'=>$a];
                     }
@@ -138,7 +146,7 @@ class Timeline extends Component
                     $a=$this->ap->GetObjectByUrl($v);
                 else
                     $a=$v;
-                if (isset($a['id']))
+                if (isset($a['id']) && $this->permitida($a))
                     $this->timeline[]=['id'=>$a['id'],'serial'=>$this->serial,'act'=>$a];
 
             }
@@ -153,7 +161,7 @@ class Timeline extends Component
             {
                 if ($this->primero===false) $this->primero=$item;
                 $a=$this->ap->GetObjectByUrl($item->activity);
-                if (isset($a['id']))
+                if (isset($a['id']) && $this->permitida($a))
                 {
                     $this->timeline[]=['id'=>$a['id'],'serial'=>$this->serial,'act'=>$a];
                 }

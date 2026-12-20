@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Models\Post;
 use App\Models\Apfollower;
 use App\Models\Block;
+use App\Models\ModerationRule;
 
 use App\ActivityPub\ActivityPub;
 
@@ -63,6 +64,7 @@ class DistribuirFedi implements ShouldQueue
             $b=Block::where('actor', $this->user->GetActivity()['id'])->where('object', $follower->object)->first();
             if (!$b) $b=Block::where('actor', $follower->object)->where('object', $this->user->GetActivity()['id'])->first();
             if ($b) continue;
+            if (ModerationRule::blocksActor($follower->object) || ModerationRule::mutesActor($follower->object)) continue;
             $list[]=$follower->object;
             Log::info("fffffffffffffff ".$follower->object);
             $data=['modelo'=> $this->data, 'actor'=> $this->user->GetActivity()['id'], 'follower' => $follower->object , 'user' => $this->user];

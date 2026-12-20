@@ -617,6 +617,11 @@ class ActivityPub
             
             */
         Log::info("InBox ".$this->user->slug.": type: $activity[type] | actor: $activity[actor]".print_R($activity,1));
+        $moderationActor = $activity['actor'] ?? null;
+        if ($moderationActor && \App\Models\ModerationRule::blocksActor($moderationActor)) {
+            Log::info('[MODERATION] Actividad bloqueada por regla de moderación: '.$moderationActor);
+            return response()->json(['message' => 'Blocked'],202);
+        }
         switch($activity['type']) {
             case 'Follow':
                 $url=$activity['actor'];

@@ -46,7 +46,11 @@
         </div>
         <div class="w-full">
             @auth
-                <livewire:fediverso.timeline :actor="$actor" :key='"timelineactor"' />
+                @if ($moderado ?? false)
+                    <div class="p-4 text-sm text-gray-500">Este perfil está silenciado por moderación. Sus publicaciones no se muestran.</div>
+                @else
+                    <livewire:fediverso.timeline :actor="$actor" :key='"timelineactor"' />
+                @endif
             @endauth
         </div>
 

@@ -8,10 +8,10 @@
                     <div class="text-3xl font-bold">{{ $territoriesCount }}</div>
                     <div class="text-indigo-600 mt-2">Gestionar territorios →</div>
                 </a>
-                <a href="{{ route('admin.blocks.index') }}" class="bg-white shadow rounded p-6 hover:bg-gray-50">
-                    <div class="text-sm text-gray-500">Bloqueos</div>
-                    <div class="text-3xl font-bold">{{ $blocksCount }}</div>
-                    <div class="text-indigo-600 mt-2">Gestionar bloqueos →</div>
+                <a href="{{ route('admin.moderation.index') }}" class="bg-white shadow rounded p-6 hover:bg-gray-50">
+                    <div class="text-sm text-gray-500">Moderación</div>
+                    <div class="text-3xl font-bold">{{ $moderationCount }}</div>
+                    <div class="text-indigo-600 mt-2">Bloquear / silenciar perfiles, publicaciones o instancias →</div>
                 </a>
                 <a href="{{ route('admin.users.index') }}" class="bg-white shadow rounded p-6 hover:bg-gray-50">
                     <div class="text-sm text-gray-500">Usuarios</div>

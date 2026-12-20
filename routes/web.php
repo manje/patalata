@@ -144,6 +144,10 @@ Route::middleware('auth')->prefix('admin')->name('admin.')->group(function () {
     Route::put('/territories/{territory}', [AdminController::class, 'territoryUpdate'])->name('territories.update');
     Route::delete('/territories/{territory}', [AdminController::class, 'territoryDestroy'])->name('territories.destroy');
 
+    Route::get('/moderation', [AdminController::class, 'moderation'])->name('moderation.index');
+    Route::post('/moderation', [AdminController::class, 'moderationStore'])->name('moderation.store');
+    Route::delete('/moderation/{rule}', [AdminController::class, 'moderationDestroy'])->name('moderation.destroy');
+
     Route::get('/blocks', [AdminController::class, 'blocks'])->name('blocks.index');
     Route::post('/blocks', [AdminController::class, 'blockStore'])->name('blocks.store');
     Route::delete('/blocks/{block}', [AdminController::class, 'blockDestroy'])->name('blocks.destroy');

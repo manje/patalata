@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Models\Team;
 use App\Models\Timeline;
 use App\Models\Block;
+use App\Models\ModerationRule;
 use App\ActivityPub\ActivityPub;
 
 
@@ -58,6 +59,11 @@ class FediversoController extends Controller
             {
                 return response()->json('Usuario no encontrado', 404);
             }
+            if (ModerationRule::blocksActor($actor['id']))
+            {
+                return response()->json('Perfil bloqueado por moderación', 403);
+            }
+            $moderado = ModerationRule::mutesActor($actor['id']);
             $bloqueado=false;
             $tehabloqueado=false;
             if ($this->identidad)
@@ -74,7 +80,7 @@ class FediversoController extends Controller
                 return redirect(route('campaigns.show',$slug));
 
             }
-            return view('fediverso.profile', ['actor' => $actor,'bloqueado'=>$bloqueado,'tehabloqueado'=>$tehabloqueado,'identidad'=>$this->identidad]);
+            return view('fediverso.profile', ['actor' => $actor,'bloqueado'=>$bloqueado,'tehabloqueado'=>$tehabloqueado,'identidad'=>$this->identidad,'moderado'=>$moderado]);
         }
         return response()->json('Usuario no encontrado', 404);
     }
