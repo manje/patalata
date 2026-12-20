@@ -74,9 +74,6 @@ class ActivityPub
         $key="actor_".$url;
         if ($out=Cache::get($key)) 
           return $out;
-        $cached=Cache::get($url);
-        if (is_array($cached) && isset($cached['error']))
-          Cache::forget($url);
         $out=$this->GetObjectByUrl($url,60);
         if (is_null($out)) return ['error'=>'response null'];
         if (isset($out['error'])) return $out;
