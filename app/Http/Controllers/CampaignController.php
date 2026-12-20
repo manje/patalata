@@ -3,7 +3,6 @@ namespace App\Http\Controllers;
 
 use App\Models\Campaign;
 use App\Models\Category;
-use App\Models\Place;
 use App\Models\Member;
 use App\Models\Team;
 
@@ -121,7 +120,6 @@ class CampaignController extends Controller
         }
 
         try {
-            $places = Place::all();
             $categories = Category::all();
         } catch (\Exception $e) {
             Log::error('Error fetching data: ' . $e->getMessage());
@@ -130,7 +128,7 @@ class CampaignController extends Controller
             ]);
         }
         $campaign=new Campaign();
-        return view('campaigns.create', compact('places', 'categories', 'equipos', 'campaign'));
+        return view('campaigns.create', compact('categories', 'equipos', 'campaign'));
     }
 
     public function store(Request $request)
@@ -139,7 +137,7 @@ class CampaignController extends Controller
             'name' => 'required|string|max:255',
             'summary' => 'required|string|max:2048',
             'content' => 'required|string|max:10000',
-            'place_id' => 'nullable|exists:places,id',
+            'territory_id' => 'nullable|exists:territories,id',
             'team_id' => 'required|exists:teams,id',
             'categories' => 'nullable|array', // El nombre del campo es 'categorias'
             'categories.*' => 'exists:categories,id', // Verifica que cada categoría seleccionada exista
@@ -153,7 +151,7 @@ class CampaignController extends Controller
             'summary.required' => 'El resumen es obligatorio.',
             'summary.max' => 'El resumen no debe exceder los 2000 caracteres.',
             'content.required' => 'El contenido de la campaña es obligatorio.',
-            'place_id.exists' => 'El lugar seleccionado no existe.',
+            'territory_id.exists' => 'El territorio seleccionado no existe.',
             'team_id.required' => 'El equipo es obligatorio.',
             'team_id.exists' => 'El equipo seleccionado no existe.',
             'slug.required' => 'El nombre de usuario de la campaña es obligatorio.',
@@ -193,13 +191,13 @@ class CampaignController extends Controller
             'name' => $request->name,
             'summary' => $request->summary,
             'content' => $request->content,
-            'place_id' => $request->place_id,
             'slug' => $request->slug,
         ]);
 
-        if ($request->has('categorias')) {
+        if ($request->has('categories')) {
             $campaign->categories()->sync($request->categories);
         }
+        $campaign->syncTerritories($request->filled('territory_id') ? [$request->territory_id] : []);
         $team=Team::find($request->team_id);
         Member::create([
             'actor' => $campaign->GetActivity()['id'],
@@ -215,9 +213,8 @@ class CampaignController extends Controller
     public function edit(Request $request, $slug)
     {
         $campaign = Campaign::where('slug', $slug)->firstOrFail();
-        $places = Place::all();
         $categories = Category::all();
-        return view('campaigns.edit', compact('campaign', 'places', 'categories'));
+        return view('campaigns.edit', compact('campaign', 'categories'));
     }
 
     public function update(Request $request, $slug)
@@ -227,7 +224,7 @@ class CampaignController extends Controller
             'name' => ['required', 'string', 'max:250'],
             'summary' => ['required', 'string', 'max:2000'],
             'content' => ['required', 'string'],
-            'place_id' => 'nullable|exists:places,id',
+            'territory_id' => 'nullable|exists:territories,id',
             'categories' => 'nullable|array', // El nombre del campo es 'categorias'
             'categories.*' => 'exists:categories,id', // Verifica que cada categoría seleccionada exista
             'profile_image' => 'required|string',
@@ -239,7 +236,7 @@ class CampaignController extends Controller
             'summary.required' => 'El resumen es obligatorio.',
             'summary.max' => 'El resumen no debe exceder los 2000 caracteres.',
             'content.required' => 'El contenido de la campaña es obligatorio.',
-            'place_id.exists' => 'El lugar seleccionado no existe.',
+            'territory_id.exists' => 'El territorio seleccionado no existe.',
             'categories.*.exists' => 'Al menos una categoría seleccionada no existe.',
         ]
         
@@ -273,12 +270,12 @@ class CampaignController extends Controller
             'name' => $request->name,
             'summary' => $request->summary,
             'content' => $request->content,
-            'place_id' => $request->place_id,
         ]);
 
-        if ($request->has('categorias')) {
+        if ($request->has('categories')) {
             $campaign->categories()->sync($request->categories);
         }
+        $campaign->syncTerritories($request->filled('territory_id') ? [$request->territory_id] : []);
         Session::forget('temp_image_profile_image');
         Session::forget('temp_image_image');
 

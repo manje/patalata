@@ -92,18 +92,7 @@
 </div>
 
 
-<div class="mb-4">
-    <label for="place_id" class="block text-sm font-medium text-gray-700">Localidad (opcional)</label>
-    <select name="place_id" id="place_id" class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring focus:ring-opacity-50">
-        <option value="">Seleccione una localidad</option>
-        @foreach ($places as $place)
-            <option value="{{ $place->id }}" @if (old('place_id', $event->place_id) == $place->id) selected @endif>
-                {{ $place->name }}
-            </option>
-        @endforeach
-    </select>
-    <span>Puede elegir una localidad diferente al evento si se trata de una actividad organizada por un colectivo de esa localidad</span>
-</div>
+    <livewire:territory-selector name="territory_id" :selected="old('territory_id', $event->exists ? $event->primaryTerritory()?->id : null)" :required="false" />
 
 
     <!-- Categorías -->

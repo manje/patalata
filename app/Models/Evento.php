@@ -10,8 +10,9 @@ use Illuminate\Support\Facades\Log;
 
 class Evento extends Model
 {
+    use \App\Traits\HasTerritories;
     protected $fillable = [
-        'user_id', 'team_id', 'municipio_id', 'titulo', 'descripcion',
+        'user_id', 'team_id', 'titulo', 'descripcion',
         'fecha_inicio', 'fecha_fin', 'cover', 'slug', 'ip' , 'event_type_id'
     ];
 

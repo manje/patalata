@@ -7,6 +7,7 @@ use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Log;
 
 use App\Traits\ModelFedi;
+use App\Traits\HasTerritories;
 
 
 
@@ -14,10 +15,11 @@ class Nota extends Model
 {
 
     use ModelFedi;
+    use HasTerritories;
     public $APtype='Note';
 
     protected $fillable = [
-        'user_id', 'team_id', 'municipio_id', 'content','sensitive','summary',
+        'user_id', 'team_id', 'content','sensitive','summary',
         'cover', 'slug'
     ];
 

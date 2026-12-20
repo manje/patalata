@@ -12,6 +12,7 @@ use phpseclib3\Crypt\RSA;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Storage;
 use App\Traits\ModelFedi;
+use App\Traits\HasTerritories;
 
 
 class Team extends JetstreamTeam
@@ -19,6 +20,7 @@ class Team extends JetstreamTeam
     /** @use HasFactory<\Database\Factories\TeamFactory> */
     use HasFactory;
     use ModelFedi;
+    use HasTerritories;
 
     public $APtype='Group';
     public $type='Team';

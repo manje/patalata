@@ -35,7 +35,7 @@
         <select class="ml-2 form-control select " wire:model="selectedMunicipio" wire:change="cambioMunicipio">
           <option value="">Todas las Localidades</option>
           @foreach ($listMunicipios as $value)
-            <option value="{{ $value->id }}">{{ $value->nombre }}</option>
+            <option value="{{ $value->id }}">{{ $value->name }}</option>
           @endforeach
         </select>
         <select class="ml-2 form-control select " wire:model="selectedTipo" wire:change="cambioTipo">
@@ -76,7 +76,7 @@
         <select class="ml-2 form-control select " wire:model="selectedCategoria" wire:change="cambioCategoria">
           <option value="">Seleccione Categoría</option>
           @foreach ($listCategories as $value)
-            <option value="{{ $value->id }}">{{ $value->nombre }}</option>
+            <option value="{{ $value->id }}">{{ $value->name }}</option>
           @endforeach
         </select>
 

@@ -2,7 +2,6 @@
 namespace App\Http\Controllers;
 
 use App\Models\Nota;
-use App\Models\Municipio;
 use App\Models\Category;
 use App\Models\NotaFile;
 use App\Models\Reply;
@@ -45,9 +44,8 @@ class NotaController extends Controller
             $equipos = [];
         }
 
-        $municipios = Municipio::all();
         $categories = Category::all();
-        return view('notas.create', compact('municipios', 'categories', 'equipos'));
+        return view('notas.create', compact('categories', 'equipos'));
 	
     }
 
@@ -55,7 +53,7 @@ class NotaController extends Controller
     {
         $request->validate([
             'content' => 'required|string|max:255',
-            'municipio_id' => 'required|exists:municipios,id',
+            'territory_id' => 'required|exists:territories,id',
             'team_id' => 'nullable|exists:teams,id',
             'cover' => 'nullable|image|max:4096',
             'categories' => 'nullable|array', // El nombre del campo es 'categorias'
@@ -70,13 +68,13 @@ class NotaController extends Controller
             'user_id' => auth()->id(),
             'content' => $cta,
             'team_id' => $request->team_id,
-            'municipio_id' => $request->municipio_id,
             'cover' => $request->file('cover') ? $request->file('cover')->store('nota/'.$dir,"public") : null,
         ]);
 
-        if ($request->has('categorias')) {
+        if ($request->has('categories')) {
             $nota->categories()->sync($request->categories);
         }
+        $nota->syncTerritories([$request->territory_id]);
 
   		// Procesar cada archivo recibido en el formulario
 	    if ($request->has('archivos')) {

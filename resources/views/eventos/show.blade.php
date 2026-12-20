@@ -24,7 +24,7 @@
                         </a>
                         <div class="text-white text-sm">
                           <span>{{ \Carbon\Carbon::parse($evento->fecha_inicio)->format('d M, H:s') }}</span> - 
-                          <span> {{ $evento->municipio->nombre }} ({{ $evento->municipio->provincia }})</span>
+                          <span> {{ optional($evento->primaryTerritory())->full_name }}</span>
                         </div>
                       </div>
                     </div>
@@ -64,7 +64,7 @@
                             @endforeach
                         </p>
                     @endif
-                    <p><strong>Localidad:</strong> {{ $evento->municipio->nombre }} ({{ $evento->municipio->provincia }})</p>
+                    <p><strong>Localidad:</strong> {{ optional($evento->primaryTerritory())->full_name }}</p>
                     <p>{{ $evento->descripcion }}</p>
                     </div>
                     <div class="md:w-1/2">

@@ -11,6 +11,7 @@ use Laravel\Jetstream\HasProfilePhoto;
 use Laravel\Jetstream\HasTeams;
 use Laravel\Sanctum\HasApiTokens;
 use App\Traits\ModelFedi;
+use App\Traits\HasTerritories;
 
 
 use Illuminate\Support\Str; // Importar la clase Str
@@ -29,6 +30,7 @@ class User extends Authenticatable implements MustVerifyEmail
     use Notifiable;
     use TwoFactorAuthenticatable;
     use ModelFedi;
+    use HasTerritories;
 
     public $APtype='Person';
 
@@ -41,7 +43,6 @@ class User extends Authenticatable implements MustVerifyEmail
         'name',
         'email',
         'password',
-        'place_id',
         'slug',
     ];
 

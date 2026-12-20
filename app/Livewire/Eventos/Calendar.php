@@ -4,7 +4,7 @@ namespace App\Livewire\Eventos;
 
 use Livewire\Component;
 use App\Models\Evento;
-use App\Models\Municipio;
+use App\Models\Territory;
 use App\Models\Category;
 use Illuminate\Support\Facades\Log;
 use App\Models\EventType;
@@ -19,6 +19,7 @@ class Calendar extends Component
     public $mes;
     public $hoy;
     public $mesnum;
+    public $municipio_id = null;
     public $selectedMunicipio='';
     public $selectedProvincia='';
     public $selectedCategoria='';
@@ -37,17 +38,19 @@ class Calendar extends Component
         if (auth()->guest())
             $this->municipio_id=false;
         else
-            $this->municipio_id=auth()->user()->municipio_id;
+            $this->municipio_id=auth()->user()->primaryTerritory()?->id ?: false;
         $this->time=time();
         $this->CrearTabla();
-        $this->listProvincias=Municipio::getProvincias();
+        $this->listProvincias=Territory::whereNull('parent_id')->orderBy('name')->pluck('name','id')->toArray();
         $this->listMunicipios=[];
         if ($this->municipio_id)
         {
-            $this->selectedMunicipio=$this->municipio_id;
-            $mun=Municipio::where('id',$this->municipio_id)->firstOrFail();
-            $this->listMunicipios=Municipio::where("cpro",$mun->cpro)->get();
-            $this->selectedProvincia=$mun->cpro;
+            $territory=Territory::find($this->municipio_id);
+            if ($territory) {
+                $this->selectedMunicipio=$territory->id;
+                $this->selectedProvincia=$territory->parent_id ?: $territory->id;
+                $this->listMunicipios=Territory::where('parent_id',$this->selectedProvincia)->orderBy('name')->get();
+            }
         }
         $this->listCategories=Category::all();
         $this->listTipos=EventType::all();
@@ -57,7 +60,7 @@ class Calendar extends Component
     public function cambioProvincia()
     {
         $this->selectedMunicipio='';
-        $this->listMunicipios=Municipio::where("cpro",$this->selectedProvincia)->get();
+        $this->listMunicipios=Territory::where('parent_id',$this->selectedProvincia)->orderBy('name')->get();
         $this->CrearTabla();
     }
 
@@ -130,13 +133,17 @@ class Calendar extends Component
         // desde $desde hasta $hasta ambos incluidos
         $eventos = Evento::whereBetween('fecha_inicio',[date("Y-m-d 00:00:00",$inicio),date("Y-m-d 23:59:59",$fin)]);
         if ($this->selectedMunicipio)
-            $eventos=$eventos->where('municipio_id',$this->selectedMunicipio);
-        else
-            if ($this->selectedProvincia)
-            {
-                $municipios=Municipio::where('cpro',$this->selectedProvincia)->get();
-                $eventos=$eventos->whereIn('municipio_id',$municipios->pluck('id'));
-            }
+        {
+            $t=Territory::find($this->selectedMunicipio);
+            $ids=$t ? $t->descendantIds() : [$this->selectedMunicipio];
+            $eventos=$eventos->whereHas('territories', fn($q)=>$q->whereIn('territories.id',$ids));
+        }
+        elseif ($this->selectedProvincia)
+        {
+            $t=Territory::find($this->selectedProvincia);
+            $ids=$t ? $t->descendantIds() : [$this->selectedProvincia];
+            $eventos=$eventos->whereHas('territories', fn($q)=>$q->whereIn('territories.id',$ids));
+        }
         if ($this->selectedTipo)
             $eventos=$eventos->where('event_type_id',$this->selectedTipo);
        

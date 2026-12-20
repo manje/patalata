@@ -13,7 +13,7 @@ use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
 use Laravel\Fortify\Fortify;
 
-use App\Models\Place;
+use App\Models\Territory;
 
 class FortifyServiceProvider extends ServiceProvider
 {
@@ -46,8 +46,8 @@ class FortifyServiceProvider extends ServiceProvider
         });
 
         Fortify::registerView(function () {
-            $places = Place::all();  // Obtener las localidades
-            return view('auth.register', compact('places'));  // Pasar a la vista
+            $territories = Territory::with('parent')->orderBy('parent_id')->orderBy('name')->get();
+            return view('auth.register', compact('territories'));
         });
 
     }

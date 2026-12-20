@@ -18,7 +18,7 @@
     </a>
     <div class="text-white text-sm">
       <span>{{ \Carbon\Carbon::parse($superior[0]->fecha_inicio)->format('d M, H:s') }}</span> - 
-      <span> {{ $superior[0]->municipio->nombre }} ({{ $superior[0]->municipio->provincia }})</span>
+      <span> {{ optional($superior[0]->primaryTerritory())->full_name }}</span>
     </div>
   </div>
 </div>
@@ -47,7 +47,7 @@
     </a>
     <div class="text-white text-sm">
       <span>{{ \Carbon\Carbon::parse($evento->fecha_inicio)->format('d M, H:s') }}</span> - 
-      <span> {{ $evento->municipio->nombre }} ({{ $evento->municipio->provincia }})</span>
+      <span> {{ optional($evento->primaryTerritory())->full_name }}</span>
     </div>
   </div>
 </div>

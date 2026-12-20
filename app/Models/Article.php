@@ -7,15 +7,17 @@ use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Log;
 
 use App\Traits\ModelFedi;
+use App\Traits\HasTerritories;
 
 class Article extends Model
 {
 
     use ModelFedi;
+    use HasTerritories;
     public $APtype='Article';
 
     protected $fillable = [
-        'user_id', 'team_id', 'place_id', 'name', 'content', 'summary'
+        'user_id', 'team_id', 'name', 'content', 'summary'
     ];
 
     public function creador()

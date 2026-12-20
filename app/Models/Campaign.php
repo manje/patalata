@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use phpseclib3\Crypt\RSA;
 use App\Traits\ModelFedi;
+use App\Traits\HasTerritories;
 use App\Models\Member;
 use Storage;
 
@@ -15,6 +16,7 @@ class Campaign extends Model
     /** @use HasFactory<\Database\Factories\TeamFactory> */
     use HasFactory;
     use ModelFedi;
+    use HasTerritories;
 
     public $APtype='Group';
     public $type='Campaign';
@@ -45,7 +47,6 @@ class Campaign extends Model
         'profile_image',
         'image',
         'slug',
-        'place_id',
         'summary',
         'content',
         'team_id'];

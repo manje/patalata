@@ -19,7 +19,7 @@
                     </a>
                     <div class="text-white text-sm">
                         <span>{{ \Carbon\Carbon::parse($denuncia->fecha_inicio)->format('d M, H:s') }}</span> - 
-                        <span> {{ $denuncia->municipio->nombre }} ({{ $denuncia->municipio->provincia }})</span>
+                        <span> {{ optional($denuncia->primaryTerritory())->full_name }}</span>
                     </div>
                     </div>
                 </div>

@@ -76,12 +76,12 @@
                         </div>
 
 
-                        <livewire:provincia-municipio-selector :reqired="true" :selectedMunicipio="old('municipio_id')" :selectedProvincia="old('provincia_id')" />
+                        <livewire:territory-selector name="territory_id" :selected="old('territory_id')" :required="true" />
 
                            
 
 
-                            @error('municipio_id')
+                            @error('territory_id')
                                 <span class="text-sm text-red-600">{{ $message }}</span>
                             @enderror
 

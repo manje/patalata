@@ -2,7 +2,6 @@
 namespace App\Http\Controllers;
 
 use App\Models\Denuncia;
-use App\Models\Municipio;
 use App\Models\Category;
 use App\Models\DenunciaFile;
 
@@ -39,10 +38,9 @@ class DenunciaController extends Controller
             $equipos = [];
         }
 
-        $municipios = Municipio::all();
         $categories = Category::all();
         $uniqid = false;
-        return view('denuncias.create', compact('municipios', 'categories', 'equipos', 'uniqid'));
+        return view('denuncias.create', compact('categories', 'equipos', 'uniqid'));
 	
     }
 
@@ -54,7 +52,7 @@ class DenunciaController extends Controller
         $request->validate([
             'titulo' => 'required|string|max:255',
             'descripcion' => 'nullable|string',
-            'municipio_id' => 'required|exists:municipios,id',
+            'territory_id' => 'required|exists:territories,id',
             'team_id' => 'nullable|exists:teams,id',
             'cover' => 'nullable|image|max:4096',
             'uniqid' => 'nullable|string',
@@ -69,7 +67,6 @@ class DenunciaController extends Controller
         $denuncia = Denuncia::create([
             'user_id' => auth()->id(),
             'team_id' => $request->team_id,
-            'municipio_id' => $request->municipio_id,
             'titulo' => $request->titulo,
             'descripcion' => $request->descripcion,
             'cover' => $request->file('cover') ? $request->file('cover')->store('denuncia/'.$dir, 'public') : null,
@@ -78,6 +75,7 @@ class DenunciaController extends Controller
         if ($request->has('categories')) {
             $denuncia->categories()->sync($request->categories);
         }
+        $denuncia->syncTerritories([$request->territory_id]);
 
         foreach ($files as $file) {
             if (empty($file['path']) || !Storage::disk('public')->exists($file['path'])) {

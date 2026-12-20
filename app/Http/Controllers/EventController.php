@@ -3,7 +3,6 @@ namespace App\Http\Controllers;
 
 use App\Models\Event;
 use App\Models\Category;
-use App\Models\Place;
 use App\Models\Member;
 use App\Models\Team;
 use App\Models\Apfile;
@@ -53,7 +52,6 @@ class EventController extends Controller
             $equipos = [];
 
         try {
-            $places = Place::all();
             $categories = Category::all();
         } catch (\Exception $e) {
             Log::error('Error fetching data: ' . $e->getMessage());
@@ -64,7 +62,7 @@ class EventController extends Controller
         $event=new Event();
         $uniqid=false;
         $event->uniqid=$uniqid;
-        return view('events.create', compact('places', 'categories', 'equipos', 'event','uniqid'));
+        return view('events.create', compact('categories', 'equipos', 'event','uniqid'));
     }
 
     public function store(Request $request)
@@ -75,7 +73,7 @@ class EventController extends Controller
             'name' => 'required|string|max:255',
             'summary' => 'required|string|max:2048',
             'content' => 'nullable|string|max:10000',
-            'place_id' => 'nullable|exists:places,id',
+            'territory_id' => 'nullable|exists:territories,id',
             'team_id' => 'nullable|exists:teams,id',
             'startTime' => 'required|date_format:Y-m-d\TH:i',
             'endTime' => 'nullable|date_format:Y-m-d\TH:i|after:startTime',
@@ -96,7 +94,7 @@ class EventController extends Controller
             'summary.required' => 'El resumen es obligatorio.',
             'summary.max' => 'El resumen no debe exceder los 2048 caracteres.',
             'content.max' => 'El contenido no debe exceder los 10000 caracteres.',
-            'place_id.exists' => 'La localidad seleccionada no existe.',
+            'territory_id.exists' => 'El territorio seleccionado no existe.',
             'team_id.exists' => 'El equipo seleccionado no existe.',
             'startTime.required' => 'La fecha y hora de inicio es obligatoria.',
             'startTime.date_format' => 'El formato de la fecha y hora de inicio no es válido.',
@@ -141,7 +139,6 @@ class EventController extends Controller
             $event->fill([
                 'user_id' => Auth::user()->id,
                 'team_id' => $request->team_id,
-                'place_id' => $request->place_id,
                 'name' => $request->name,
                 'summary' => $request->summary,
                 'content' => $request->content,
@@ -161,6 +158,12 @@ class EventController extends Controller
             if ($request->has('categories')) {
                 $event->categories()->sync($request->categories);
             }
+            $territoryId = $request->territory_id;
+            if (!$territoryId) {
+                $matching = \App\Models\Territory::forPoint((float) $request->latitude, (float) $request->longitude)->first();
+                $territoryId = $matching?->id;
+            }
+            $event->syncTerritories($territoryId ? [$territoryId] : []);
 
             foreach ($files as $file) {
                 if (empty($file['path']) || !Storage::disk('public')->exists($file['path'])) {
@@ -193,9 +196,8 @@ class EventController extends Controller
         $event->latitude=$event->coordinates->latitude;
         $event->longitude=$event->coordinates->longitude;
         $uniqid=false;
-        $places = Place::all();
         $categories = Category::all();
-        return view('events.edit', compact('event', 'places', 'categories','uniqid'));
+        return view('events.edit', compact('event', 'categories','uniqid'));
     }
 
     public function update(Request $request, $slug)
@@ -208,7 +210,7 @@ class EventController extends Controller
             'name' => 'required|string|max:255',
             'summary' => 'required|string|max:2048',
             'content' => 'nullable|string|max:10000',
-            'place_id' => 'nullable|exists:places,id',
+            'territory_id' => 'nullable|exists:territories,id',
             'startTime' => 'required|date_format:Y-m-d\TH:i',
             'endTime' => 'nullable|date_format:Y-m-d\TH:i|after:startTime',
             'latitude' => 'required|numeric|between:-90,90',
@@ -228,7 +230,7 @@ class EventController extends Controller
             'summary.required' => 'El resumen es obligatorio.',
             'summary.max' => 'El resumen no debe exceder los 2048 caracteres.',
             'content.max' => 'El contenido no debe exceder los 10000 caracteres.',
-            'place_id.exists' => 'La localidad seleccionada no existe.',
+            'territory_id.exists' => 'El territorio seleccionado no existe.',
             'team_id.exists' => 'El equipo seleccionado no existe.',
             'startTime.required' => 'La fecha y hora de inicio es obligatoria.',
             'startTime.date_format' => 'El formato de la fecha y hora de inicio no es válido.',
@@ -266,7 +268,6 @@ class EventController extends Controller
             $event->name = $request->name;
             $event->summary = $request->summary;
             $event->content = $request->content;
-            $event->place_id = $request->place_id;
             $event->startTime = $request->startTime;
             $event->endTime = $request->endTime;
             $event->coordinates = new Point($request->latitude, $request->longitude);
@@ -282,6 +283,12 @@ class EventController extends Controller
             if ($request->has('categories')) {
                 $event->categories()->sync($request->categories);
             }
+            $territoryId = $request->territory_id;
+            if (!$territoryId) {
+                $matching = \App\Models\Territory::forPoint((float) $request->latitude, (float) $request->longitude)->first();
+                $territoryId = $matching?->id;
+            }
+            $event->syncTerritories($territoryId ? [$territoryId] : []);
 
             foreach ($files as $file) {
                 $existe = null;

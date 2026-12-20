@@ -7,6 +7,7 @@ use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Log;
 
 use App\Traits\ModelFedi;
+use App\Traits\HasTerritories;
 
 use MatanYadaev\EloquentSpatial\Objects\Point;
 use MatanYadaev\EloquentSpatial\Traits\HasSpatial;
@@ -15,11 +16,12 @@ class Event extends Model
 {
 
     use ModelFedi;
+    use HasTerritories;
     use HasSpatial;
     public $APtype='Event';
 
     protected $fillable = [
-        'user_id', 'team_id', 'place_id', 'name', 'content', 'summary','startTime','endTime','coordinates',
+        'user_id', 'team_id', 'name', 'content', 'summary','startTime','endTime','coordinates',
         'location_name','location_addressCountry','location_addressLocality','location_addressRegion','location_postalCode','location_streetAddress',
     ];
 

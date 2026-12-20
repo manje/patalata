@@ -26,9 +26,8 @@
         <textarea name="descripcion" id="descripcion" rows="4" class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring focus:ring-opacity-50">{{ old('descripcion') }}</textarea>
     </div>
 
-    <!-- Localidad (Provincia y Municipio) Selector -->
-    <livewire:provincia-municipio-selector :required="true" :selectedMunicipio="old('municipio_id')" :selectedProvincia="old('provincia_id')" />
-    @error('municipio_id')
+    <livewire:territory-selector name="territory_id" :selected="old('territory_id')" :required="true" />
+    @error('territory_id')
         <span class="text-sm text-red-600">{{ $message }}</span>
     @enderror
 

@@ -3,7 +3,6 @@ namespace App\Http\Controllers;
 
 use App\Models\Article;
 use App\Models\Category;
-use App\Models\Place;
 use App\Models\Member;
 use App\Models\Team;
 use App\Models\Apfile;
@@ -48,7 +47,6 @@ class ArticleController extends Controller
             $equipos = [];
 
         try {
-            $places = Place::all();
             $categories = Category::all();
         } catch (\Exception $e) {
             Log::error('Error fetching data: ' . $e->getMessage());
@@ -60,7 +58,7 @@ class ArticleController extends Controller
         $article->campaigns=[];
         $uniqid=false;
         $article->uniqid=$uniqid;
-        return view('articles.create', compact('places', 'categories', 'equipos', 'article','uniqid'));
+        return view('articles.create', compact('categories', 'equipos', 'article','uniqid'));
     }
 
     public function store(Request $request)
@@ -75,7 +73,7 @@ class ArticleController extends Controller
             'name' => 'required|string|max:255',
             'summary' => 'required|string|max:2048',
             'content' => 'required|string|max:10000',
-            'place_id' => 'nullable|exists:places,id',
+            'territory_id' => 'nullable|exists:territories,id',
             'team_id' => 'nullable|exists:teams,id',
             'categories' => 'nullable|array', // El nombre del campo es 'categorias'
             'categories.*' => 'exists:categories,id', // Verifica que cada categoría seleccionada exista
@@ -86,7 +84,7 @@ class ArticleController extends Controller
             'summary.required' => 'El resumen es obligatorio.',
             'summary.max' => 'El resumen no debe exceder los 2000 caracteres.',
             'content.required' => 'El contenido de la campaña es obligatorio.',
-            'place_id.exists' => 'El lugar seleccionado no existe.',
+            'territory_id.exists' => 'El territorio seleccionado no existe.',
             'team_id.exists' => 'El equipo seleccionado no existe.',
             'categories.*.exists' => 'Al menos una categoría seleccionada no existe.',
         ]
@@ -111,7 +109,6 @@ class ArticleController extends Controller
             $article->fill([
                 'user_id' => Auth::user()->id,
                 'team_id' => $request->team_id,
-                'place_id' => $request->place_id,
                 'name' => $request->name,
                 'summary' => $request->summary,
                 'content' => $request->content,
@@ -122,6 +119,7 @@ class ArticleController extends Controller
             if ($request->has('categories')) {
                 $article->categories()->sync($request->categories);
             }
+            $article->syncTerritories($request->filled('territory_id') ? [$request->territory_id] : []);
 
             foreach ($files as $file) {
                 if (empty($file['path']) || !Storage::disk('public')->exists($file['path'])) {
@@ -157,9 +155,8 @@ class ArticleController extends Controller
             403
         );
         $uniqid=false;
-        $places = Place::all();
         $categories = Category::all();
-        return view('articles.edit', compact('article', 'places', 'categories','uniqid'));
+        return view('articles.edit', compact('article', 'categories','uniqid'));
     }
 
     public function update(Request $request, $slug)
@@ -176,7 +173,7 @@ class ArticleController extends Controller
             'name' => 'required|string|max:255',
             'summary' => 'required|string|max:2048',
             'content' => 'required|string|max:10000',
-            'place_id' => 'nullable|exists:places,id',
+            'territory_id' => 'nullable|exists:territories,id',
             'categories' => 'nullable|array', // El nombre del campo es 'categorias'
             'categories.*' => 'exists:categories,id', // Verifica que cada categoría seleccionada exista
         ],
@@ -186,7 +183,7 @@ class ArticleController extends Controller
             'summary.required' => 'El resumen es obligatorio.',
             'summary.max' => 'El resumen no debe exceder los 2000 caracteres.',
             'content.required' => 'El contenido de la campaña es obligatorio.',
-            'place_id.exists' => 'El lugar seleccionado no existe.',
+            'territory_id.exists' => 'El territorio seleccionado no existe.',
             'categories.*.exists' => 'Al menos una categoría seleccionada no existe.',
         ]
         );
@@ -202,13 +199,13 @@ class ArticleController extends Controller
             $article->name = $request->name;
             $article->summary = $request->summary;
             $article->content = $request->content;
-            $article->place_id = $request->place_id;
             $article->deferFederation = true;
             $article->save();
 
             if ($request->has('categories')) {
                 $article->categories()->sync($request->categories);
             }
+            $article->syncTerritories($request->filled('territory_id') ? [$request->territory_id] : []);
 
             foreach ($files as $file) {
                 $existe = null;

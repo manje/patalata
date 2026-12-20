@@ -496,6 +496,26 @@ trait ModelFedi
 
             ];
         }
+        if (is_array($activity) && method_exists($this, 'territories')) {
+            $territories = $this->relationLoaded('territories')
+                ? $this->getRelation('territories')
+                : $this->territories()->get();
+            if ($territories->isNotEmpty()) {
+                $territoriesActivity = [];
+                $primary = null;
+                foreach ($territories as $territory) {
+                    $territoriesActivity[] = $territory->GetActivity();
+                    if ($territory->pivot && $territory->pivot->is_primary) {
+                        $primary = $territory;
+                    }
+                }
+                if (!$primary) $primary = $territories->first();
+                $activity['territories'] = $territoriesActivity;
+                if ($primary && !isset($activity['location']) && ($this->APtype ?? null) !== 'Event') {
+                    $activity['location'] = $primary->GetActivity();
+                }
+            }
+        }
         return $activity;
     }
 

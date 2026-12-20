@@ -91,6 +91,10 @@ Route::middleware(['auth'])->group(function () {
 
 
 use App\Http\Controllers\ActivityPubUserController;
+use App\Http\Controllers\TerritoryController;
+
+Route::get('/territories/{slug}', [TerritoryController::class, 'show'])
+    ->name('territories.show');
 
 Route::get('/ap/users/{slug}', [ActivityPubUserController::class, 'getActor'])
     ->name('activitypub.actor')

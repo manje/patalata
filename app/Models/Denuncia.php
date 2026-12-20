@@ -4,12 +4,14 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
+use App\Traits\HasTerritories;
 use Illuminate\Support\Facades\Log;
 
 class Denuncia extends Model
 {
+    use HasTerritories;
     protected $fillable = [
-        'user_id', 'team_id', 'municipio_id', 'titulo', 'descripcion',
+        'user_id', 'team_id', 'titulo', 'descripcion',
         'cover', 'slug'
     ];
 
