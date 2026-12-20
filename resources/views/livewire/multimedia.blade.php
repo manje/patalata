@@ -1,4 +1,10 @@
-<div class="space-y-4">
+<div class="space-y-4"
+     x-data="{ uploading: false, progress: 0 }"
+     x-on:livewire-upload-start="uploading = true; progress = 0"
+     x-on:livewire-upload-progress="progress = $event.detail.progress ?? 0"
+     x-on:livewire-upload-finish="uploading = false; progress = 100"
+     x-on:livewire-upload-error="uploading = false"
+     x-on:livewire-upload-cancel="uploading = false">
     <div class="border-2 border-dashed border-gray-300 rounded-lg p-4 text-center">
         <input
             type="file"
@@ -12,8 +18,15 @@
             Puedes adjuntar imágenes, audio o vídeo. Máximo 10 MB por archivo.
         </p>
         <div wire:loading wire:target="media" class="mt-2 text-sm text-gray-500">
-            Subiendo archivos...
+            Procesando archivos...
         </div>
+    </div>
+
+    <div x-show="uploading" x-cloak class="mt-2">
+        <div class="w-full bg-gray-200 rounded h-2 overflow-hidden">
+            <div class="bg-indigo-600 h-2 transition-all duration-150" x-bind:style="'width: ' + progress + '%'"></div>
+        </div>
+        <p class="text-xs text-gray-500 mt-1" x-text="'Subiendo... ' + progress + '%'"></p>
     </div>
 
     @error('media')

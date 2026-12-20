@@ -47,7 +47,7 @@ trait ModelFedi
 
         static::created(function ($model) {
             Log::info("boot CREATED: ".$model->APtype." act ".$model->actor);
-            $validos=['Note','Article','Announce','Question','Page'];
+            $validos=['Note','Article','Announce','Question','Page','Event'];
             if (in_array($model->APtype,$validos) && !$model->deferFederation)
             {
                 $model->federateCreation(true);
@@ -95,7 +95,7 @@ trait ModelFedi
                 $model->distribute($activity);
             }
             // hay que lanzar delete si se trata de un objeto que se ha distribuido con create
-            $validos=['Note','Article','Announce','Question','Page'];
+            $validos=['Note','Article','Announce','Question','Page','Event'];
             if (in_array($model->APtype,$validos))
             {
                 $activity=[
@@ -142,7 +142,7 @@ trait ModelFedi
         static::updating(function ($model) 
         {
             Log::info('BOOT updating Se está actualizando el modelo con ID: ' . $model->id);
-            $validos=['Note','Article','Announce','Question','Page'];
+            $validos=['Note','Article','Announce','Question','Page','Event'];
             if (in_array($model->APtype,$validos) && !$model->deferFederation)
             {
                 $model->federateUpdate();
@@ -157,7 +157,7 @@ trait ModelFedi
 
     public function federateCreation(bool $delay = false): void
     {
-        $validos=['Note','Article','Announce','Question','Page'];
+        $validos=['Note','Article','Announce','Question','Page','Event'];
         if (!in_array($this->APtype,$validos,true)) return;
 
         if (!$this->slug) {
@@ -192,7 +192,7 @@ trait ModelFedi
 
     public function federateUpdate(): void
     {
-        $validos=['Note','Article','Announce','Question','Page'];
+        $validos=['Note','Article','Announce','Question','Page','Event'];
         if (!in_array($this->APtype,$validos,true)) return;
 
         $activity = $this->GetActivity();

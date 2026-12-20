@@ -16,6 +16,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 
 use MatanYadaev\EloquentSpatial\Objects\Polygon;
 use MatanYadaev\EloquentSpatial\Objects\LineString;
@@ -131,40 +132,58 @@ class EventController extends Controller
         }
 
 
-        $event = Event::create([
-            'user_id' => Auth::user()->id,
-            'team_id' => $request->team_id,
-            'place_id' => $request->place_id,
-            'name' => $request->name,
-            'summary' => $request->summary,
-            'content' => $request->content,
-            'startTime' => $request->startTime,
-            'endTime' => $request->endTime,
-            'coordinates' => new Point ($request->latitude,$request->longitude),
-            'location_name' => $request->location_name,
-            'location_addressCountry' => $request->location_addressCountry,
-            'location_addressLocality' => $request->location_addressLocality,
-            'location_addressRegion' => $request->location_addressRegion,
-            'location_postalCode' => $request->location_postalCode,
-            'location_streetAddress' => $request->location_streetAddress,
-        ]);
+        $uniqid = $request->uniqid ?? null;
+        $files = $uniqid ? Session::get('multimedia_tmp_'.$uniqid, []) : [];
+        $event = null;
 
-        if ($request->has('categorias')) {
-            $event->categories()->sync($request->categories);
-        }
-        $files=Session::get('multimedia_tmp_'.$request->uniqid);
-        foreach ($files as $file)
-        {
-            // primero los muevo del path actual al destinationDir
-            Storage::disk('public')->move($file['path'],$destinationDir.'/'.basename($file['path']));
-            Apfile::create([
-                'file_path' => $destinationDir.'/'.basename($file['path']),
-                'file_type' => $file['mime'],
-                'alt_text' => $file['alt'],
-                'apfileable_id' => $event->id,
-                'apfileable_type' => 'App\Models\Event'
+        DB::transaction(function () use (&$event, $request, $files, $destinationDir) {
+            $event = new Event();
+            $event->fill([
+                'user_id' => Auth::user()->id,
+                'team_id' => $request->team_id,
+                'place_id' => $request->place_id,
+                'name' => $request->name,
+                'summary' => $request->summary,
+                'content' => $request->content,
+                'startTime' => $request->startTime,
+                'endTime' => $request->endTime,
+                'coordinates' => new Point($request->latitude, $request->longitude),
+                'location_name' => $request->location_name,
+                'location_addressCountry' => $request->location_addressCountry,
+                'location_addressLocality' => $request->location_addressLocality,
+                'location_addressRegion' => $request->location_addressRegion,
+                'location_postalCode' => $request->location_postalCode,
+                'location_streetAddress' => $request->location_streetAddress,
             ]);
+            $event->deferFederation = true;
+            $event->save();
+
+            if ($request->has('categories')) {
+                $event->categories()->sync($request->categories);
+            }
+
+            foreach ($files as $file) {
+                if (empty($file['path']) || !Storage::disk('public')->exists($file['path'])) {
+                    Log::warning('Adjunto temporal no encontrado: '.($file['path'] ?? ''));
+                    continue;
+                }
+                Storage::disk('public')->move($file['path'], $destinationDir.'/'.basename($file['path']));
+                Apfile::create([
+                    'file_path' => $destinationDir.'/'.basename($file['path']),
+                    'file_type' => $file['mime'] ?? 'application/octet-stream',
+                    'alt_text' => $file['alt'] ?? '',
+                    'apfileable_id' => $event->id,
+                    'apfileable_type' => Event::class,
+                ]);
+            }
+        });
+
+        if ($uniqid) {
+            Session::forget('multimedia_tmp_'.$uniqid);
         }
+        $event->load('apfiles');
+        $event->federateCreation();
+
         return redirect()->route('events.show', $event->slug);
     }
 
@@ -239,69 +258,82 @@ class EventController extends Controller
         $dir = now()->format('Y/m');
         $destinationDir = "events/$dir";
 
-        $event->name = $request->name;
-        $event->summary = $request->summary;
-        $event->content = $request->content;
-        $event->place_id = $request->place_id;
-        $event->startTime = $request->startTime;
-        $event->endTime = $request->endTime;
-        $event->coordinates = new Point($request->latitude, $request->longitude);
-        $event->location_name = $request->location_name;
-        $event->location_addressCountry = $request->location_addressCountry;
-        $event->location_addressLocality = $request->location_addressLocality;
-        $event->location_addressRegion = $request->location_addressRegion;
-        $event->location_postalCode = $request->location_postalCode;
-        $event->location_streetAddress = $request->location_streetAddress;
-        $event->save();
+        $uniqid = $request->uniqid ?? null;
+        $files = $uniqid ? Session::get('multimedia_tmp_'.$uniqid, []) : [];
+        $old = $event->apfiles()->get();
 
-        if ($request->has('categorias')) {
-            $event->categories()->sync($request->categories);
-        }
-        $old=$event->apfiles;
-        $files=Session::get('multimedia_tmp_'.$request->uniqid);
-        foreach ($files as $file)
-        {
-            $existe=false;
-            // comprobamos si existía
-            foreach ($old as $f)
-            {
-                if ($f->file_path==$file['path'])
-                    $existe=$f;
+        DB::transaction(function () use ($event, $request, $files, $destinationDir, $old) {
+            $event->name = $request->name;
+            $event->summary = $request->summary;
+            $event->content = $request->content;
+            $event->place_id = $request->place_id;
+            $event->startTime = $request->startTime;
+            $event->endTime = $request->endTime;
+            $event->coordinates = new Point($request->latitude, $request->longitude);
+            $event->location_name = $request->location_name;
+            $event->location_addressCountry = $request->location_addressCountry;
+            $event->location_addressLocality = $request->location_addressLocality;
+            $event->location_addressRegion = $request->location_addressRegion;
+            $event->location_postalCode = $request->location_postalCode;
+            $event->location_streetAddress = $request->location_streetAddress;
+            $event->deferFederation = true;
+            $event->save();
+
+            if ($request->has('categories')) {
+                $event->categories()->sync($request->categories);
             }
-            if ($existe)
-            {
-                if ($existe->alt_text!=$file['alt'])
-                {
-                    $existe->alt_text=$file['alt'];
-                    $existe->save();
-                }
-            }
-            else
-            {
-                Storage::disk('public')->move($file['path'],$destinationDir.'/'.basename($file['path']));
-                Apfile::create([
-                    'file_path' => $destinationDir.'/'.basename($file['path']),
-                    'file_type' => $file['mime'],
-                    'alt_text' => $file['alt'],
-                    'apfileable_id' => $event->id,
-                    'apfileable_type' => 'App\Models\Event'
-                ]);
-            }
-        }
-        foreach ($old as $f) {
-            $existe = false;
+
             foreach ($files as $file) {
-                if ($f->file_path == $file['path']) {
-                    $existe = true;
-                    break;
+                $existe = null;
+                foreach ($old as $f) {
+                    if ($f->file_path == $file['path']) {
+                        $existe = $f;
+                        break;
+                    }
+                }
+                if ($existe) {
+                    if ($existe->alt_text != ($file['alt'] ?? '')) {
+                        $existe->alt_text = $file['alt'] ?? '';
+                        $existe->save();
+                    }
+                } else {
+                    if (empty($file['path']) || !Storage::disk('public')->exists($file['path'])) {
+                        Log::warning('Adjunto temporal no encontrado: '.($file['path'] ?? ''));
+                        continue;
+                    }
+                    Storage::disk('public')->move($file['path'], $destinationDir.'/'.basename($file['path']));
+                    Apfile::create([
+                        'file_path' => $destinationDir.'/'.basename($file['path']),
+                        'file_type' => $file['mime'] ?? 'application/octet-stream',
+                        'alt_text' => $file['alt'] ?? '',
+                        'apfileable_id' => $event->id,
+                        'apfileable_type' => Event::class,
+                    ]);
                 }
             }
-            if (!$existe) {
-                Storage::disk('public')->delete($f->file_path);
-                $f->delete();
+
+            foreach ($old as $f) {
+                $existe = false;
+                foreach ($files as $file) {
+                    if ($f->file_path == $file['path']) {
+                        $existe = true;
+                        break;
+                    }
+                }
+                if (!$existe) {
+                    Storage::disk('public')->delete($f->file_path);
+                    $f->delete();
+                }
             }
+        });
+
+        if ($uniqid) {
+            Session::forget('multimedia_tmp_'.$uniqid);
         }
-        return redirect()->route('events.show', $event->slug);        
+        $event->load('apfiles');
+        $event->federateUpdate();
+
+        return redirect()->route('events.show', $event->slug);
     }
 
     public function replies($slug)

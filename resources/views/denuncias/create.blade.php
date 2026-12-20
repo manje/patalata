@@ -70,12 +70,9 @@
     </div>
 
 
-    <!-- Archivos Adicionales Dinámicos -->
     <div class="mb-4">
-        <label class="block text-sm font-medium text-gray-700">Archivos Adicionales (imágenes, videos, audios)</label>
-        <div id="fileInputsContainer">
-            <input type="file" name="archivos[]" class="archivo-input mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring focus:ring-opacity-50" accept="image/*,video/*,audio/*" onchange="addNewFileInput(this)">
-        </div>
+        <label class="block text-sm font-medium text-gray-700">Archivos adjuntos (imágenes, vídeos, audios)</label>
+        <livewire:multimedia :uniqid="old('uniqid', $uniqid ?? false)" />
         @error('archivos.*')
             <span class="text-sm text-red-600">{{ $message }}</span>
         @enderror
@@ -96,22 +93,3 @@
 </x-app-layout>
 
 
-<script>
-    function addNewFileInput(element) {
-        // Verifica si se seleccionó un archivo
-        if (element.files.length > 0) {
-            // Crea un nuevo input de tipo file
-            const newFileInput = document.createElement('input');
-            newFileInput.type = 'file';
-            newFileInput.name = 'archivos[]';
-            newFileInput.className = 'archivo-input mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:ring focus:ring-opacity-50';
-            newFileInput.accept = 'image/*,video/*,audio/*';
-            newFileInput.onchange = function () {
-                addNewFileInput(newFileInput);
-            };
-
-            // Añade el nuevo input al contenedor de inputs
-            document.getElementById('fileInputsContainer').appendChild(newFileInput);
-        }
-    }
-</script>
