@@ -2,7 +2,13 @@
     <x-slot name="header">
         <div class="flex justify-between items-center">
             <h2 class="font-semibold text-xl text-gray-800 leading-tight">Territorios</h2>
-            <a href="{{ route('admin.territories.create') }}" class="btn btn-primary btn-sm">Nuevo territorio</a>
+            <div class="flex gap-2">
+                <form method="POST" action="{{ route('admin.territories.import-spain') }}" class="inline" onsubmit="return confirm('¿Importar o actualizar los territorios de España?')">
+                    @csrf
+                    <button class="btn btn-ghost btn-sm">Importar España</button>
+                </form>
+                <a href="{{ route('admin.territories.create') }}" class="btn btn-primary btn-sm">Nuevo territorio</a>
+            </div>
         </div>
     </x-slot>
     <div class="py-8">

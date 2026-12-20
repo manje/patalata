@@ -30,6 +30,14 @@
                         <div class="mt-4">
                 <livewire:geo-territory-selector name="territory_id" :selected="old('territory_id')" />
             </div>
+            <div class="mt-4">
+                <x-label for="locale" value="{{ __('Idioma de la interfaz') }}" />
+                <select id="locale" name="locale" class="block mt-1 w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500">
+                    @foreach(config('app.available_locales') as $code => $label)
+                        <option value="{{ $code }}" @selected(old('locale', config('app.locale')) === $code)>{{ $label }}</option>
+                    @endforeach
+                </select>
+            </div>
 
 
             <div class="mt-4">

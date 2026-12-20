@@ -80,6 +80,13 @@ return [
 
     'locale' => env('APP_LOCALE', 'es'),
 
+    'available_locales' => [
+        'es' => 'Español',
+        'en' => 'English',
+    ],
+
+    'default_country' => env('APP_DEFAULT_COUNTRY', env('APP_LOCALE', 'es') === 'es' ? 'ES' : null),
+
     'fallback_locale' => env('APP_FALLBACK_LOCALE', 'es'),
 
     'faker_locale' => env('APP_FAKER_LOCALE', 'es_ES'),

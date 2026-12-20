@@ -26,6 +26,7 @@ class CreateNewUser implements CreatesNewUsers
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'email', 'max:255', 'unique:users'],
             'territory_id' => ['nullable', 'exists:territories,id'],
+            'locale' => ['nullable', \Illuminate\Validation\Rule::in(array_keys(config('app.available_locales', ['es'])))] ,
             // el slug es el username en ActivityPub, no se puede repetir ni en la tabla users ni en la tabla teams, y solo pueden ser letras minusculas, numeros y guion bajo
             'slug' => ['nullable', 'string', 'max:25', 'unique:users', 'unique:teams', 'unique:campaigns', 'regex:/^[a-z0-9_]+$/'],
             'password' => $this->passwordRules(),
@@ -37,6 +38,7 @@ class CreateNewUser implements CreatesNewUsers
                 'name' => $input['name'],
                 'email' => $input['email'],
                 'slug' => $input['slug'] ?? null,
+                'locale' => $input['locale'] ?? config('app.locale'),
                 'password' => Hash::make($input['password']),
             ]), function (User $user) use ($input) {
                 if (!empty($input['territory_id'])) {

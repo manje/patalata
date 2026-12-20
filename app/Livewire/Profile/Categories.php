@@ -8,6 +8,7 @@ use App\Models\Territory;
 class Categories extends Component
 {
     public $territory_id;
+    public $locale;
     public $categories = [];
     public $territories = [];
 
@@ -32,6 +33,7 @@ class Categories extends Component
     public function mount()
     {
         $this->territory_id = auth()->user()->primaryTerritory()?->id;
+        $this->locale = auth()->user()->locale ?: config('app.locale');
         $this->territories = Territory::with('parent')->orderBy('parent_id')->orderBy('name')->get();
         $this->categories = auth()->user()->categories->pluck('id')->toArray();
     }
@@ -41,6 +43,9 @@ class Categories extends Component
         $user = auth()->user();
         $user->categories()->sync($this->categories);
         $user->syncTerritories($this->territory_id ? [$this->territory_id] : [], 'home', $this->territory_id);
+        $user->locale = $this->locale ?: config('app.locale');
+        $user->save();
+        app()->setLocale($user->locale);
         $this->dispatch('saved');
         $this->dispatch('refresh-navigation-menu');
     }

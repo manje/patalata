@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Block;
 use App\Models\Territory;
 use App\Models\User;
+use App\Services\TerritoryImporter;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Validator;
@@ -49,6 +50,21 @@ class AdminController extends Controller
         $data = $this->validateTerritory($request, null);
         Territory::create($data);
         return redirect()->route('admin.territories.index')->with('status', 'Territorio creado');
+    }
+
+    public function territoryImportSpain(TerritoryImporter $importer)
+    {
+        $this->autorizarAdmin();
+        try {
+            $counts = $importer->importSpain();
+            $msg = sprintf(
+                'Paquete de España importado: %d países, %d comunidades, %d provincias y %d municipios nuevos.',
+                $counts['countries'], $counts['communities'], $counts['provinces'], $counts['municipalities']
+            );
+            return redirect()->route('admin.territories.index')->with('status', $msg);
+        } catch (\Throwable $e) {
+            return back()->withErrors(['import' => $e->getMessage()]);
+        }
     }
 
     public function territoryEdit(Territory $territory)

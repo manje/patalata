@@ -9,6 +9,7 @@ class GeoTerritorySelector extends Component
 {
     public $name = 'territory_id';
     public $required = false;
+    public $country_id = null;
     public $community_id = null;
     public $province_id = null;
     public $municipality_id = null;
@@ -19,29 +20,52 @@ class GeoTerritorySelector extends Component
         $this->name = $name;
         $this->required = (bool) $required;
         $this->loadSelection($selected);
+        if (!$selected && !$this->country_id) {
+            $defaultCode = config('app.default_country');
+            if ($defaultCode) {
+                $country = Territory::where('kind', 'country')->where('country_code', $defaultCode)->first();
+                if ($country) $this->country_id = $country->id;
+            }
+        }
     }
 
     private function loadSelection($selected): void
     {
+        $this->country_id = null;
         $this->community_id = null;
         $this->province_id = null;
         $this->municipality_id = null;
         $this->custom_territory_id = null;
         if (!$selected) return;
-        $territory = Territory::with('parent.parent')->find($selected);
+        $territory = Territory::with(['parent.parent.parent'])->find($selected);
         if (!$territory) return;
-        if (in_array($territory->kind, ['autonomous_community', 'autonomous_city'], true)) {
+
+        if ($territory->kind === 'country') {
+            $this->country_id = $territory->id;
+        } elseif (in_array($territory->kind, ['autonomous_community', 'autonomous_city'], true)) {
             $this->community_id = $territory->id;
+            $this->country_id = $territory->parent_id;
         } elseif ($territory->kind === 'province') {
             $this->province_id = $territory->id;
             $this->community_id = $territory->parent_id;
+            $this->country_id = $territory->parent?->parent_id;
         } elseif ($territory->kind === 'municipality') {
             $this->municipality_id = $territory->id;
             $this->province_id = $territory->parent_id;
             $this->community_id = $territory->parent?->parent_id;
+            $this->country_id = $territory->parent?->parent?->parent_id;
         } else {
             $this->custom_territory_id = $territory->id;
         }
+    }
+
+    public function updatedCountryId()
+    {
+        $this->community_id = null;
+        $this->province_id = null;
+        $this->municipality_id = null;
+        $this->custom_territory_id = null;
+        $this->dispatchSelection();
     }
 
     public function updatedCommunityId()
@@ -67,6 +91,7 @@ class GeoTerritorySelector extends Component
 
     public function clearTerritory()
     {
+        $this->country_id = null;
         $this->community_id = null;
         $this->province_id = null;
         $this->municipality_id = null;
@@ -76,7 +101,10 @@ class GeoTerritorySelector extends Component
 
     public function selectedTerritoryId()
     {
-        return $this->municipality_id ?: ($this->province_id ?: ($this->community_id ?: $this->custom_territory_id));
+        return $this->municipality_id
+            ?: ($this->province_id
+            ?: ($this->community_id
+            ?: ($this->country_id ?: $this->custom_territory_id)));
     }
 
     private function dispatchSelection(): void
@@ -86,10 +114,11 @@ class GeoTerritorySelector extends Component
 
     public function render()
     {
-        $communities = Territory::whereIn('kind', ['autonomous_community', 'autonomous_city'])
-            ->whereNull('parent_id')
-            ->orderBy('name')
-            ->get();
+        $countries = Territory::where('kind', 'country')->orderBy('name')->get();
+        $communities = $this->country_id
+            ? Territory::whereIn('kind', ['autonomous_community', 'autonomous_city'])
+                ->where('parent_id', $this->country_id)->orderBy('name')->get()
+            : collect();
         $provinces = $this->community_id
             ? Territory::where('parent_id', $this->community_id)->where('kind', 'province')->orderBy('name')->get()
             : collect();
@@ -99,6 +128,7 @@ class GeoTerritorySelector extends Component
         $custom = $this->custom_territory_id ? Territory::find($this->custom_territory_id) : null;
 
         return view('livewire.geo-territory-selector', [
+            'countries' => $countries,
             'communities' => $communities,
             'provinces' => $provinces,
             'municipalities' => $municipalities,

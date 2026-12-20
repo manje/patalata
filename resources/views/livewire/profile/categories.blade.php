@@ -13,6 +13,14 @@
                         <div class="my-4">
                 <livewire:geo-territory-selector name="territory_id" :selected="$territory_id" />
             </div>
+            <div class="my-4">
+                <x-label for="locale" value="{{ __('Idioma de la interfaz') }}" />
+                <select id="locale" name="locale" wire:model="locale" class="block mt-1 w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500">
+                    @foreach(config('app.available_locales') as $code => $label)
+                        <option value="{{ $code }}">{{ $label }}</option>
+                    @endforeach
+                </select>
+            </div>
 
             @livewire('categories-selector', ['categoryName' => 'Intereses', 'selectedCategories' => Auth::user()->categories->pluck('id')->toArray()])
 
