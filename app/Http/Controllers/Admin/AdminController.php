@@ -81,7 +81,7 @@ class AdminController extends Controller
         $validator = Validator::make($request->all(), [
             'name' => 'required|string|max:255',
             'slug' => ['nullable', 'string', 'max:255', 'alpha_dash', Rule::unique('territories', 'slug')->ignore($territory?->id)],
-            'kind' => 'required|in:country,region,province,municipality,district,neighborhood,custom',
+            'kind' => 'required|in:country,region,autonomous_community,autonomous_city,province,municipality,district,neighborhood,custom',
             'parent_id' => 'nullable|exists:territories,id',
             'external_code' => 'nullable|string|max:255',
             'country_code' => 'nullable|string|max:2',

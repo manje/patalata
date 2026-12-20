@@ -11,7 +11,15 @@ class Categories extends Component
     public $categories = [];
     public $territories = [];
 
-    protected $listeners = ['changeCategory' => 'changeCategory'];
+    protected $listeners = [
+        'changeCategory' => 'changeCategory',
+        'territorySelected' => 'territorySelected',
+    ];
+
+    public function territorySelected($territory_id)
+    {
+        $this->territory_id = $territory_id ?: null;
+    }
 
     public function changeCategory($category_id, $value = "mal")
     {

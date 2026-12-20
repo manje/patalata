@@ -16,7 +16,7 @@
         <div>
             <x-label for="kind" value="Tipo" />
             <select id="kind" name="kind" class="block mt-1 w-full border-gray-300 rounded-md shadow-sm">
-                @foreach (['country','region','province','municipality','district','neighborhood','custom'] as $kind)
+                @foreach (['country','region','autonomous_community','autonomous_city','province','municipality','district','neighborhood','custom'] as $kind)
                     <option value="{{ $kind }}" @selected(old('kind', $territory->kind ?: 'custom') === $kind)>{{ $kind }}</option>
                 @endforeach
             </select>

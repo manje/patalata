@@ -28,15 +28,7 @@
             </div>
 
                         <div class="mt-4">
-                <x-label for="territory_id" value="{{ __('Territorio') }}" />
-                <select id="territory_id" name="territory_id" class="block mt-1 w-full border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500">
-                    <option value="">{{ __('Sin territorio / seleccione uno') }}</option>
-                    @foreach($territories as $territory)
-                        <option value="{{ $territory->id }}" {{ old('territory_id') == $territory->id ? 'selected' : '' }}>
-                            {{ $territory->full_name }}
-                        </option>
-                    @endforeach
-                </select>
+                <livewire:geo-territory-selector name="territory_id" :selected="old('territory_id')" />
             </div>
 
 
