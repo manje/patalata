@@ -100,4 +100,90 @@ class TerritoryImporter
 
         return $counts;
     }
+
+    public function importWorld(): array
+    {
+        $path = database_path('data/world_territories.json');
+        if (!is_file($path)) {
+            throw new \RuntimeException('No se encuentra el paquete de territorios: ' . $path);
+        }
+        $data = json_decode(file_get_contents($path), true);
+        if (!is_array($data)) {
+            throw new \RuntimeException('El paquete de territorios no es JSON valido');
+        }
+
+        $counts = ['countries' => 0, 'regions' => 0, 'cities' => 0];
+
+        DB::transaction(function () use ($data, &$counts) {
+            $countries = [];
+            foreach (($data['countries'] ?? []) as $row) {
+                $country = Territory::firstOrCreate(
+                    ['slug' => $row['slug']],
+                    [
+                        'name' => $row['name'],
+                        'kind' => 'country',
+                        'external_code' => $row['external_code'] ?? $row['country_code'],
+                        'country_code' => $row['country_code'],
+                    ]
+                );
+                if ($country->wasRecentlyCreated) $counts['countries']++;
+                $countries[$row['slug']] = $country;
+
+                if ($country->kind !== 'country') {
+                    $country->kind = 'country';
+                    $country->save();
+                }
+            }
+
+            $regions = [];
+            foreach (($data['regions'] ?? []) as $row) {
+                $country = $countries[$row['country_slug'] ?? ''] ?? null;
+                if (!$country) continue;
+                $region = Territory::firstOrCreate(
+                    ['slug' => $row['slug']],
+                    [
+                        'name' => $row['name'],
+                        'kind' => 'region',
+                        'country_code' => $row['country_code'] ?? null,
+                        'external_code' => $row['external_code'] ?? null,
+                        'parent_id' => $country->id,
+                    ]
+                );
+                if ($region->parent_id !== $country->id) {
+                    $region->parent_id = $country->id;
+                    $region->save();
+                }
+                if ($region->wasRecentlyCreated) $counts['regions']++;
+                $regions[$row['slug']] = $region;
+            }
+
+            foreach (($data['cities'] ?? []) as $row) {
+                $country = $countries[$row['country_slug'] ?? ''] ?? null;
+                $parent = $regions[$row['region_slug'] ?? ''] ?? $country;
+                if (!$parent) continue;
+                $city = Territory::firstOrCreate(
+                    ['slug' => $row['slug']],
+                    [
+                        'name' => $row['name'],
+                        'kind' => 'city',
+                        'country_code' => $row['country_code'] ?? null,
+                        'external_code' => $row['external_code'] ?? null,
+                        'parent_id' => $parent->id,
+                        'centroid_lat' => $row['lat'] ?? null,
+                        'centroid_lng' => $row['lng'] ?? null,
+                        'population' => $row['population'] ?? null,
+                    ]
+                );
+                $changed = false;
+                if ($city->parent_id !== $parent->id) { $city->parent_id = $parent->id; $changed = true; }
+                if ($city->centroid_lat === null && isset($row['lat'])) { $city->centroid_lat = $row['lat']; $changed = true; }
+                if ($city->centroid_lng === null && isset($row['lng'])) { $city->centroid_lng = $row['lng']; $changed = true; }
+                if ($city->population === null && isset($row['population'])) { $city->population = $row['population']; $changed = true; }
+                if ($changed) $city->save();
+                if ($city->wasRecentlyCreated) $counts['cities']++;
+            }
+        });
+
+        return $counts;
+    }
 }

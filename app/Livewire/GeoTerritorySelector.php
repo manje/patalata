@@ -42,13 +42,22 @@ class GeoTerritorySelector extends Component
 
         if ($territory->kind === 'country') {
             $this->country_id = $territory->id;
-        } elseif (in_array($territory->kind, ['autonomous_community', 'autonomous_city'], true)) {
+        } elseif (in_array($territory->kind, ['autonomous_community', 'autonomous_city', 'region'], true)) {
             $this->community_id = $territory->id;
             $this->country_id = $territory->parent_id;
         } elseif ($territory->kind === 'province') {
             $this->province_id = $territory->id;
             $this->community_id = $territory->parent_id;
             $this->country_id = $territory->parent?->parent_id;
+        } elseif ($territory->kind === 'city') {
+            $parent = $territory->parent;
+            if ($parent && $parent->kind === 'region') {
+                $this->community_id = $parent->id;
+                $this->country_id = $parent->parent_id;
+            } else {
+                $this->country_id = $territory->parent_id;
+            }
+            $this->province_id = $territory->id;
         } elseif ($territory->kind === 'municipality') {
             $this->municipality_id = $territory->id;
             $this->province_id = $territory->parent_id;
@@ -116,16 +125,22 @@ class GeoTerritorySelector extends Component
     {
         $countries = Territory::where('kind', 'country')->orderBy('name')->get();
         $communities = $this->country_id
-            ? Territory::whereIn('kind', ['autonomous_community', 'autonomous_city'])
+            ? Territory::whereIn('kind', ['autonomous_community', 'autonomous_city', 'region'])
                 ->where('parent_id', $this->country_id)->orderBy('name')->get()
             : collect();
-        $provinces = $this->community_id
-            ? Territory::where('parent_id', $this->community_id)->where('kind', 'province')->orderBy('name')->get()
+        $secondParentId = $this->community_id ?: $this->country_id;
+        $provinces = $secondParentId
+            ? Territory::where('parent_id', $secondParentId)
+                ->whereIn('kind', ['province', 'city'])
+                ->orderByDesc('population')->orderBy('name')->get()
             : collect();
         $municipalities = $this->province_id
-            ? Territory::where('parent_id', $this->province_id)->orderBy('name')->get()
+            ? Territory::where('parent_id', $this->province_id)->where('kind', 'municipality')->orderBy('name')->get()
             : collect();
         $custom = $this->custom_territory_id ? Territory::find($this->custom_territory_id) : null;
+
+        $communityLabel = $communities->contains('kind', 'region') ? 'Región' : 'Comunidad autónoma';
+        $provinceLabel = $provinces->contains('kind', 'city') ? 'Ciudad (opcional)' : 'Provincia (opcional)';
 
         return view('livewire.geo-territory-selector', [
             'countries' => $countries,
@@ -134,6 +149,8 @@ class GeoTerritorySelector extends Component
             'municipalities' => $municipalities,
             'custom' => $custom,
             'selectedId' => $this->selectedTerritoryId(),
+            'communityLabel' => $communityLabel,
+            'provinceLabel' => $provinceLabel,
         ]);
     }
 }

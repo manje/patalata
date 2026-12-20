@@ -13,7 +13,7 @@ class Territory extends Model
     protected $fillable = [
         'slug', 'name', 'kind', 'parent_id', 'external_code', 'country_code',
         'geometry', 'centroid_lat', 'centroid_lng', 'bbox', 'radius_km',
-        'uri', 'origin_domain', 'visibility', 'created_by',
+        'uri', 'origin_domain', 'visibility', 'created_by', 'population',
     ];
 
     protected $casts = [
@@ -21,6 +21,7 @@ class Territory extends Model
         'bbox' => 'array',
         'centroid_lat' => 'float',
         'centroid_lng' => 'float',
+        'population' => 'integer',
     ];
 
     protected static function boot()

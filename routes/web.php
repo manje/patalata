@@ -139,6 +139,7 @@ Route::middleware('auth')->prefix('admin')->name('admin.')->group(function () {
     Route::get('/territories', [AdminController::class, 'territories'])->name('territories.index');
     Route::get('/territories/create', [AdminController::class, 'territoryCreate'])->name('territories.create');
     Route::post('/territories/import-spain', [AdminController::class, 'territoryImportSpain'])->name('territories.import-spain');
+    Route::post('/territories/import-world', [AdminController::class, 'territoryImportWorld'])->name('territories.import-world');
     Route::post('/territories', [AdminController::class, 'territoryStore'])->name('territories.store');
     Route::get('/territories/{territory}/edit', [AdminController::class, 'territoryEdit'])->name('territories.edit');
     Route::put('/territories/{territory}', [AdminController::class, 'territoryUpdate'])->name('territories.update');

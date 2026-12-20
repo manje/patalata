@@ -7,6 +7,10 @@
                     @csrf
                     <button class="btn btn-ghost btn-sm">Importar España</button>
                 </form>
+                <form method="POST" action="{{ route('admin.territories.import-world') }}" class="inline" onsubmit="return confirm('¿Importar o actualizar países, regiones y ciudades del mundo?')">
+                    @csrf
+                    <button class="btn btn-ghost btn-sm">Importar mundo</button>
+                </form>
                 <a href="{{ route('admin.territories.create') }}" class="btn btn-primary btn-sm">Nuevo territorio</a>
             </div>
         </div>

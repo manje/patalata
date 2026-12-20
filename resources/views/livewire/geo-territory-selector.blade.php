@@ -8,13 +8,13 @@
             @endforeach
         </select>
         <select wire:model.live="community_id" class="block w-full border-gray-300 rounded-md shadow-sm focus:ring focus:ring-opacity-50" @disabled(empty($communities))>
-            <option value="">Comunidad autónoma</option>
+            <option value="">{{ $communityLabel }}</option>
             @foreach ($communities as $community)
                 <option value="{{ $community->id }}">{{ $community->name }}</option>
             @endforeach
         </select>
         <select wire:model.live="province_id" class="block w-full border-gray-300 rounded-md shadow-sm focus:ring focus:ring-opacity-50" @disabled(empty($provinces))>
-            <option value="">Provincia (opcional)</option>
+            <option value="">{{ $provinceLabel }}</option>
             @foreach ($provinces as $province)
                 <option value="{{ $province->id }}">{{ $province->name }}</option>
             @endforeach

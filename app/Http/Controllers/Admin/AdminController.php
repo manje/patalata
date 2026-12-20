@@ -68,6 +68,21 @@ class AdminController extends Controller
         }
     }
 
+    public function territoryImportWorld(TerritoryImporter $importer)
+    {
+        $this->autorizarAdmin();
+        try {
+            $counts = $importer->importWorld();
+            $msg = sprintf(
+                'Paquete mundial importado: %d países, %d regiones y %d ciudades nuevas.',
+                $counts['countries'], $counts['regions'], $counts['cities']
+            );
+            return redirect()->route('admin.territories.index')->with('status', $msg);
+        } catch (\Throwable $e) {
+            return back()->withErrors(['import' => $e->getMessage()]);
+        }
+    }
+
     public function territoryEdit(Territory $territory)
     {
         $this->autorizarAdmin();
@@ -98,7 +113,7 @@ class AdminController extends Controller
         $validator = Validator::make($request->all(), [
             'name' => 'required|string|max:255',
             'slug' => ['nullable', 'string', 'max:255', 'alpha_dash', Rule::unique('territories', 'slug')->ignore($territory?->id)],
-            'kind' => 'required|in:country,region,autonomous_community,autonomous_city,province,municipality,district,neighborhood,custom',
+            'kind' => 'required|in:country,region,autonomous_community,autonomous_city,province,municipality,city,district,neighborhood,custom',
             'parent_id' => 'nullable|exists:territories,id',
             'external_code' => 'nullable|string|max:255',
             'country_code' => 'nullable|string|max:2',
