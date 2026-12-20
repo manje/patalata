@@ -21,6 +21,15 @@ use phpseclib3\Crypt\RSA;
 
 class User extends Authenticatable implements MustVerifyEmail
 {
+    public const ROLE_COLABORADOR = 'colaborador';
+    public const ROLE_MODERADOR = 'moderador';
+    public const ROLE_ADMIN = 'administrador';
+    public const ROLES = [
+        self::ROLE_COLABORADOR,
+        self::ROLE_MODERADOR,
+        self::ROLE_ADMIN,
+    ];
+
     use HasApiTokens;
 
     /** @use HasFactory<\Database\Factories\UserFactory> */
@@ -110,6 +119,21 @@ class User extends Authenticatable implements MustVerifyEmail
         $count = User::where('slug', 'LIKE', "$slug%")->count()
             + Team::where('slug', 'LIKE', "$slug%")->count();
         return $count ? "{$slug}-{$count}" : $slug;
+    }
+
+    public function hasRole(string $role): bool
+    {
+        return $this->role === $role;
+    }
+
+    public function isAdmin(): bool
+    {
+        return $this->role === self::ROLE_ADMIN;
+    }
+
+    public function isModerator(): bool
+    {
+        return in_array($this->role, [self::ROLE_MODERADOR, self::ROLE_ADMIN], true);
     }
 
     public function getHandleAttribute()

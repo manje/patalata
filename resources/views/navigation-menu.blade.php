@@ -23,6 +23,11 @@
     <ul class="menu menu-horizontal px-1">
       <li><a href="{{ route('fediverso.index') }}" >Fediverso</a></li>
     </ul>
+    @if (Auth::user()->isAdmin())
+    <ul class="menu menu-horizontal px-1">
+      <li><a href="{{ route('admin.index') }}">Administración</a></li>
+    </ul>
+    @endif
     @endauth
   </div>
   <div class="flex-none">        

@@ -131,3 +131,22 @@ Route::middleware(['auth'])->group(function () {
 });
 
 Route::get('/.well-known/webfinger', [ActivityPubUserController::class, 'webFinger'])->name('activitypub.webfinger');
+
+use App\Http\Controllers\Admin\AdminController;
+Route::middleware('auth')->prefix('admin')->name('admin.')->group(function () {
+    Route::get('/', [AdminController::class, 'index'])->name('index');
+
+    Route::get('/territories', [AdminController::class, 'territories'])->name('territories.index');
+    Route::get('/territories/create', [AdminController::class, 'territoryCreate'])->name('territories.create');
+    Route::post('/territories', [AdminController::class, 'territoryStore'])->name('territories.store');
+    Route::get('/territories/{territory}/edit', [AdminController::class, 'territoryEdit'])->name('territories.edit');
+    Route::put('/territories/{territory}', [AdminController::class, 'territoryUpdate'])->name('territories.update');
+    Route::delete('/territories/{territory}', [AdminController::class, 'territoryDestroy'])->name('territories.destroy');
+
+    Route::get('/blocks', [AdminController::class, 'blocks'])->name('blocks.index');
+    Route::post('/blocks', [AdminController::class, 'blockStore'])->name('blocks.store');
+    Route::delete('/blocks/{block}', [AdminController::class, 'blockDestroy'])->name('blocks.destroy');
+
+    Route::get('/users', [AdminController::class, 'users'])->name('users.index');
+    Route::put('/users/{user}/role', [AdminController::class, 'userRoleUpdate'])->name('users.role');
+});
