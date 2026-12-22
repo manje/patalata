@@ -11,9 +11,10 @@ class Territory extends Model
     use HasFactory;
 
     protected $fillable = [
-        'slug', 'name', 'kind', 'parent_id', 'external_code', 'country_code',
+        'slug', 'name', 'kind', 'parent_id', 'country_code',
         'geometry', 'centroid_lat', 'centroid_lng', 'bbox', 'radius_km',
         'uri', 'origin_domain', 'visibility', 'created_by', 'population',
+        'geoname_id', 'location_source', 'source_url', 'license', 'attribution',
     ];
 
     protected $casts = [
@@ -22,6 +23,8 @@ class Territory extends Model
         'centroid_lat' => 'float',
         'centroid_lng' => 'float',
         'population' => 'integer',
+        'geoname_id' => 'integer',
+        'radius_km' => 'integer',
     ];
 
     protected static function boot()
@@ -40,6 +43,12 @@ class Territory extends Model
             if (!$territory->origin_domain) {
                 $host = parse_url(config('app.url'), PHP_URL_HOST);
                 $territory->origin_domain = $host ?: null;
+            }
+            if (!$territory->isLocated()) {
+                throw new \InvalidArgumentException('Un territorio debe tener un polígono o un círculo (punto y radio).');
+            }
+            if ($territory->hasPolygon()) {
+                $territory->bbox = static::bboxFromGeometry($territory->geometry);
             }
         });
     }
@@ -80,16 +89,96 @@ class Territory extends Model
             'attributedTo' => rtrim(config('app.url'), '/'),
         ];
         if ($this->parent) $activity['parent'] = $this->parent->uri;
-        if ($this->external_code) $activity['externalCode'] = $this->external_code;
+        if ($this->geoname_id) $activity['geonameId'] = $this->geoname_id;
         if ($this->country_code) $activity['addressCountry'] = $this->country_code;
         if ($this->geometry) $activity['geometry'] = $this->geometry;
         if ($this->bbox) $activity['bbox'] = $this->bbox;
+        if ($this->location_source) $activity['locationSource'] = $this->location_source;
+        if ($this->source_url) $activity['sourceUrl'] = $this->source_url;
+        if ($this->license) $activity['license'] = $this->license;
+        if ($this->attribution) $activity['attribution'] = $this->attribution;
         if ($this->radius_km && $this->centroid_lat !== null && $this->centroid_lng !== null) {
             $activity['latitude'] = $this->centroid_lat;
             $activity['longitude'] = $this->centroid_lng;
             $activity['radius'] = $this->radius_km * 1000;
         }
         return $activity;
+    }
+
+    public function hasPolygon(): bool
+    {
+        $geometry = $this->geometry;
+        if (is_string($geometry)) $geometry = json_decode($geometry, true);
+        return is_array($geometry)
+            && in_array($geometry['type'] ?? null, ['Polygon', 'MultiPolygon'], true)
+            && !empty($geometry['coordinates']);
+    }
+
+    public function hasCircle(): bool
+    {
+        return $this->centroid_lat !== null
+            && $this->centroid_lng !== null
+            && (float) $this->radius_km > 0;
+    }
+
+    public function isLocated(): bool
+    {
+        return $this->hasPolygon() || $this->hasCircle();
+    }
+
+    public function locationType(): string
+    {
+        if ($this->hasPolygon()) return 'polygon';
+        if ($this->hasCircle()) return 'circle';
+        return 'none';
+    }
+
+    public function locationTypeLabel(): string
+    {
+        return match ($this->locationType()) {
+            'polygon' => 'Polígono',
+            'circle' => 'Círculo',
+            default => 'Sin ubicación',
+        };
+    }
+
+    public function scopeLocated($query)
+    {
+        return $query->where(function ($q) {
+            $q->whereNotNull('geometry')
+              ->orWhere(function ($q2) {
+                  $q2->whereNotNull('centroid_lat')
+                     ->whereNotNull('centroid_lng')
+                     ->where('radius_km', '>', 0);
+              });
+        });
+    }
+
+    public static function bboxFromGeometry(?array $geometry): ?array
+    {
+        if (!$geometry || !in_array($geometry['type'] ?? null, ['Polygon', 'MultiPolygon'], true)) {
+            return null;
+        }
+        $minLng = $minLat = INF;
+        $maxLng = $maxLat = -INF;
+        $walk = function ($item) use (&$walk, &$minLng, &$minLat, &$maxLng, &$maxLat) {
+            if (!is_array($item)) return;
+            if (count($item) >= 2 && is_numeric($item[0]) && is_numeric($item[1])) {
+                $lng = (float) $item[0];
+                $lat = (float) $item[1];
+                $minLng = min($minLng, $lng);
+                $maxLng = max($maxLng, $lng);
+                $minLat = min($minLat, $lat);
+                $maxLat = max($maxLat, $lat);
+                return;
+            }
+            foreach ($item as $child) {
+                $walk($child);
+            }
+        };
+        $walk($geometry['coordinates'] ?? []);
+        if (!is_finite($minLng) || !is_finite($minLat)) return null;
+        return [$minLng, $minLat, $maxLng, $maxLat];
     }
 
     public function containsPoint(float $lat, float $lng): bool
@@ -148,7 +237,7 @@ class Territory extends Model
 
     public static function forPoint(float $lat, float $lng)
     {
-        return static::all()->filter(fn ($t) => $t->containsPoint($lat, $lng))->values();
+        return static::located()->get()->filter(fn ($t) => $t->containsPoint($lat, $lng))->values();
     }
 
     public function descendantIds(): array

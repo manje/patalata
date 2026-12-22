@@ -3,7 +3,7 @@
     <div class="mt-1">
         <input type="text"
                wire:model.live.debounce.300ms="search"
-               placeholder="Buscar provincia, municipio o territorio..."
+               placeholder="Buscar territorio..."
                class="block w-full border-gray-300 rounded-md shadow-sm focus:ring focus:ring-opacity-50" />
     </div>
     @if ($selectedTerritory)

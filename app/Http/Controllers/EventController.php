@@ -158,12 +158,7 @@ class EventController extends Controller
             if ($request->has('categories')) {
                 $event->categories()->sync($request->categories);
             }
-            $territoryId = $request->territory_id;
-            if (!$territoryId) {
-                $matching = \App\Models\Territory::forPoint((float) $request->latitude, (float) $request->longitude)->first();
-                $territoryId = $matching?->id;
-            }
-            $event->syncTerritories($territoryId ? [$territoryId] : []);
+            $event->syncTerritoriesFromPoint((float) $request->latitude, (float) $request->longitude, $request->filled('territory_id') ? [(int) $request->territory_id] : []);
 
             foreach ($files as $file) {
                 if (empty($file['path']) || !Storage::disk('public')->exists($file['path'])) {
@@ -283,12 +278,7 @@ class EventController extends Controller
             if ($request->has('categories')) {
                 $event->categories()->sync($request->categories);
             }
-            $territoryId = $request->territory_id;
-            if (!$territoryId) {
-                $matching = \App\Models\Territory::forPoint((float) $request->latitude, (float) $request->longitude)->first();
-                $territoryId = $matching?->id;
-            }
-            $event->syncTerritories($territoryId ? [$territoryId] : []);
+            $event->syncTerritoriesFromPoint((float) $request->latitude, (float) $request->longitude, $request->filled('territory_id') ? [(int) $request->territory_id] : []);
 
             foreach ($files as $file) {
                 $existe = null;

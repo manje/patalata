@@ -25,7 +25,7 @@ trait HasTerritories
             ->first();
     }
 
-    public function syncTerritories($ids, string $relation = 'coverage', $primaryId = null): void
+    public function syncTerritories($ids, string $relation = 'coverage', $primaryId = null, string $source = 'selected'): void
     {
         $ids = array_values(array_filter((array) $ids));
         if (empty($ids)) {
@@ -40,9 +40,19 @@ trait HasTerritories
             $sync[$id] = [
                 'relation' => $relation,
                 'is_primary' => ((string) $id === (string) $primaryId),
-                'source' => 'selected',
+                'source' => $source,
             ];
         }
         $this->territories()->sync($sync);
+    }
+
+    public function syncTerritoriesFromPoint(float $lat, float $lng, array $selectedIds = [], string $relation = 'coverage'): void
+    {
+        $selectedIds = array_values(array_filter($selectedIds));
+        $matchingIds = Territory::forPoint($lat, $lng)->pluck('id')->all();
+        $ids = array_values(array_unique(array_merge($selectedIds, $matchingIds)));
+        $primaryId = $selectedIds[0] ?? ($matchingIds[0] ?? null);
+        $source = empty($matchingIds) ? 'selected' : 'geometry';
+        $this->syncTerritories($ids, $relation, $primaryId, $source);
     }
 }

@@ -7,11 +7,11 @@ use App\Models\Block;
 use App\Models\ModerationRule;
 use App\Models\Territory;
 use App\Models\User;
-use App\Services\TerritoryImporter;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class AdminController extends Controller
 {
@@ -53,36 +53,6 @@ class AdminController extends Controller
         return redirect()->route('admin.territories.index')->with('status', 'Territorio creado');
     }
 
-    public function territoryImportSpain(TerritoryImporter $importer)
-    {
-        $this->autorizarAdmin();
-        try {
-            $counts = $importer->importSpain();
-            $msg = sprintf(
-                'Paquete de España importado: %d países, %d comunidades, %d provincias y %d municipios nuevos.',
-                $counts['countries'], $counts['communities'], $counts['provinces'], $counts['municipalities']
-            );
-            return redirect()->route('admin.territories.index')->with('status', $msg);
-        } catch (\Throwable $e) {
-            return back()->withErrors(['import' => $e->getMessage()]);
-        }
-    }
-
-    public function territoryImportWorld(TerritoryImporter $importer)
-    {
-        $this->autorizarAdmin();
-        try {
-            $counts = $importer->importWorld();
-            $msg = sprintf(
-                'Paquete mundial importado: %d países, %d regiones y %d ciudades nuevas.',
-                $counts['countries'], $counts['regions'], $counts['cities']
-            );
-            return redirect()->route('admin.territories.index')->with('status', $msg);
-        } catch (\Throwable $e) {
-            return back()->withErrors(['import' => $e->getMessage()]);
-        }
-    }
-
     public function territoryEdit(Territory $territory)
     {
         $this->autorizarAdmin();
@@ -110,35 +80,69 @@ class AdminController extends Controller
 
     private function validateTerritory(Request $request, ?Territory $territory): array
     {
+        $allowedKinds = ['country', 'region', 'city', 'custom'];
+        if ($territory && $territory->kind && !in_array($territory->kind, $allowedKinds, true)) {
+            $allowedKinds[] = $territory->kind;
+        }
+
         $validator = Validator::make($request->all(), [
             'name' => 'required|string|max:255',
             'slug' => ['nullable', 'string', 'max:255', 'alpha_dash', Rule::unique('territories', 'slug')->ignore($territory?->id)],
-            'kind' => 'required|in:country,region,autonomous_community,autonomous_city,province,municipality,city,district,neighborhood,custom',
+            'kind' => ['required', Rule::in($allowedKinds)],
             'parent_id' => 'nullable|exists:territories,id',
-            'external_code' => 'nullable|string|max:255',
+            'geoname_id' => ['nullable', 'integer', 'min:1', Rule::unique('territories', 'geoname_id')->ignore($territory?->id)],
             'country_code' => 'nullable|string|max:2',
             'geometry' => 'nullable|string',
             'centroid_lat' => 'nullable|numeric|between:-90,90',
             'centroid_lng' => 'nullable|numeric|between:-180,180',
             'radius_km' => 'nullable|integer|min:0|max:100000',
+            'location_source' => 'nullable|string|max:255',
+            'source_url' => 'nullable|string|max:2048',
+            'license' => 'nullable|string|max:255',
+            'attribution' => 'nullable|string|max:1000',
             'visibility' => 'nullable|in:public,private',
         ]);
         $validator->after(function ($v) use ($request) {
-            if ($request->filled('geometry')) {
-                json_decode($request->geometry, true);
-                if (json_last_error() !== JSON_ERROR_NONE) {
-                    $v->errors()->add('geometry', 'El GeoJSON no es válido');
-                }
+            if (!$request->filled('geometry')) return;
+            $geometry = json_decode($request->geometry, true);
+            if (json_last_error() !== JSON_ERROR_NONE || !is_array($geometry)) {
+                $v->errors()->add('geometry', 'El GeoJSON no es válido');
+                return;
+            }
+            if (!in_array($geometry['type'] ?? null, ['Polygon', 'MultiPolygon'], true)
+                || empty($geometry['coordinates'])
+                || !is_array($geometry['coordinates'])) {
+                $v->errors()->add('geometry', 'La geometría debe ser un GeoJSON Polygon o MultiPolygon válido');
             }
         });
+
         $data = $validator->validate();
+
+        $geometry = null;
         if ($request->filled('geometry')) {
-            $data['geometry'] = json_decode($request->geometry, true);
-        } else {
-            $data['geometry'] = null;
+            $geometry = json_decode($request->geometry, true);
         }
+        $data['geometry'] = $geometry;
+
+        $hasPolygon = is_array($geometry)
+            && in_array($geometry['type'] ?? null, ['Polygon', 'MultiPolygon'], true)
+            && !empty($geometry['coordinates']);
+        $hasCircle = ($data['centroid_lat'] ?? null) !== null
+            && ($data['centroid_lng'] ?? null) !== null
+            && !empty($data['radius_km'])
+            && (int) $data['radius_km'] > 0;
+
+        if (!$hasPolygon && !$hasCircle) {
+            throw ValidationException::withMessages([
+                'geometry' => 'Debe indicar un polígono GeoJSON válido o un círculo con latitud, longitud y radio mayor que 0.',
+            ]);
+        }
+
+        $data['bbox'] = $hasPolygon ? Territory::bboxFromGeometry($geometry) : null;
+        if (empty($data['location_source'])) $data['location_source'] = 'manual';
         $data['visibility'] = $data['visibility'] ?? 'public';
         if (empty($data['parent_id'])) $data['parent_id'] = null;
+        if (empty($data['radius_km'])) $data['radius_km'] = null;
         return $data;
     }
 
