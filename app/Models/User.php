@@ -105,7 +105,9 @@ class User extends Authenticatable implements MustVerifyEmail
     {
         parent::boot();
         static::creating(function ($user) {
-            $user->slug = static::generateUniqueSlug($user->name);
+            if (empty($user->slug)) {
+                $user->slug = static::generateUniqueSlug($user->name);
+            }
             $keyPair = RSA::createKey(2048); // Tamaño de clave recomendado: 2048 bits
             $publicKey = $keyPair->getPublicKey()->toString('PKCS8');
             $privateKey = $keyPair->toString('PKCS8');
@@ -118,7 +120,8 @@ class User extends Authenticatable implements MustVerifyEmail
     {
         $slug = Str::slug($name);
         $count = User::where('slug', 'LIKE', "$slug%")->count()
-            + Team::where('slug', 'LIKE', "$slug%")->count();
+            + Team::where('slug', 'LIKE', "$slug%")->count()
+            + Campaign::where('slug', 'LIKE', "$slug%")->count();
         return $count ? "{$slug}-{$count}" : $slug;
     }
 

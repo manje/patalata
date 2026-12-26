@@ -4,9 +4,11 @@ namespace App\Actions\Fortify;
 
 use App\Models\Team;
 use App\Models\User;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\ValidationException;
 use Laravel\Fortify\Contracts\CreatesNewUsers;
 use Laravel\Jetstream\Jetstream;
 
@@ -32,20 +34,31 @@ class CreateNewUser implements CreatesNewUsers
             'password' => $this->passwordRules(),
             'terms' => Jetstream::hasTermsAndPrivacyPolicyFeature() ? ['accepted', 'required'] : '',
         ])->validate();
-            \Illuminate\Support\Facades\Log::info(print_r($input,1));
-        return DB::transaction(function () use ($input) {
-            return tap(User::create([
-                'name' => $input['name'],
-                'email' => $input['email'],
-                'slug' => $input['slug'] ?? null,
-                'locale' => $input['locale'] ?? config('app.locale'),
-                'password' => Hash::make($input['password']),
-            ]), function (User $user) use ($input) {
-                if (!empty($input['territory_id'])) {
-                    $user->syncTerritories([$input['territory_id']]);
-                }
+
+        try {
+            return DB::transaction(function () use ($input) {
+                return tap(User::create([
+                    'name' => $input['name'],
+                    'email' => $input['email'],
+                    'slug' => $input['slug'] ?? null,
+                    'locale' => $input['locale'] ?? config('app.locale'),
+                    'password' => Hash::make($input['password']),
+                ]), function (User $user) use ($input) {
+                    if (!empty($input['territory_id'])) {
+                        $user->syncTerritories([$input['territory_id']]);
+                    }
+                });
             });
-        });
+        } catch (UniqueConstraintViolationException $e) {
+            $message = $e->getMessage();
+            if (str_contains($message, 'users_email_unique')) {
+                throw ValidationException::withMessages(['email' => 'Este correo electrónico ya está registrado.']);
+            }
+            if (str_contains($message, 'users_slug_unique')) {
+                throw ValidationException::withMessages(['slug' => 'Ese nombre de usuario ya está en uso.']);
+            }
+            throw ValidationException::withMessages(['email' => 'No se pudo crear la cuenta: ya existe un registro con esos datos.']);
+        }
     }
 
     /**
