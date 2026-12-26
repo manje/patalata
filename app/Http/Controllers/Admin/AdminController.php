@@ -7,7 +7,10 @@ use App\Models\Block;
 use App\Models\ModerationRule;
 use App\Models\Territory;
 use App\Models\User;
+use App\Jobs\ImportSpainTerritoriesJob;
+use App\Services\Geo\SpainTerritoryImporter;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
@@ -52,6 +55,17 @@ class AdminController extends Controller
         $data = $this->validateTerritory($request, null);
         Territory::create($data);
         return redirect()->route('admin.territories.index')->with('status', 'Territorio creado');
+    }
+
+    public function territoryImportSpain()
+    {
+        $this->autorizarAdmin();
+        $status = Cache::get(SpainTerritoryImporter::STATUS_CACHE_KEY);
+        if (is_array($status) && ($status['status'] ?? null) === 'running') {
+            return redirect()->route('admin.territories.index')->with('status', 'Ya hay una importación de España en curso.');
+        }
+        ImportSpainTerritoriesJob::dispatch();
+        return redirect()->route('admin.territories.index')->with('status', 'Importación de España encolada. Puede tardar unos minutos.');
     }
 
     public function territoryEdit(Territory $territory)
