@@ -36,8 +36,37 @@ class AdminController extends Controller
     public function territories()
     {
         $this->autorizarAdmin();
-        $territories = Territory::with('parent')->orderBy('parent_id')->orderBy('name')->paginate(50);
-        return view('admin.territories.index', compact('territories'));
+        $roots = Territory::whereNull('parent_id')->withCount('children')->orderBy('name')->get();
+        $total = Territory::count();
+        return view('admin.territories.index', compact('roots', 'total'));
+    }
+
+    public function territoryChildren(Territory $territory)
+    {
+        $this->autorizarAdmin();
+        $children = $territory->children()
+            ->withCount('children')
+            ->orderBy('name')
+            ->get()
+            ->map(function (Territory $child) {
+                return [
+                    'id' => $child->id,
+                    'name' => $child->name,
+                    'slug' => $child->slug,
+                    'kind' => $child->kind,
+                    'location' => $child->locationTypeLabel(),
+                    'location_type' => $child->locationType(),
+                    'location_source' => $child->location_source,
+                    'license' => $child->license,
+                    'geoname_id' => $child->geoname_id,
+                    'has_children' => $child->children_count > 0,
+                    'children_url' => route('admin.territories.children', $child),
+                    'edit_url' => route('admin.territories.edit', $child),
+                    'delete_url' => route('admin.territories.destroy', $child),
+                ];
+            });
+
+        return response()->json(['children' => $children]);
     }
 
     public function territoryCreate()
