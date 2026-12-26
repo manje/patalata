@@ -8,7 +8,9 @@ use App\Models\ModerationRule;
 use App\Models\Territory;
 use App\Models\User;
 use App\Jobs\ImportSpainTerritoriesJob;
+use App\Jobs\ImportWorldCountriesJob;
 use App\Services\Geo\SpainTerritoryImporter;
+use App\Services\Geo\WorldCountriesImporter;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Auth;
@@ -95,6 +97,17 @@ class AdminController extends Controller
         }
         ImportSpainTerritoriesJob::dispatch();
         return redirect()->route('admin.territories.index')->with('status', 'Importación de España encolada. Puede tardar unos minutos.');
+    }
+
+    public function territoryImportCountries()
+    {
+        $this->autorizarAdmin();
+        $status = Cache::get(WorldCountriesImporter::STATUS_CACHE_KEY);
+        if (is_array($status) && ($status['status'] ?? null) === 'running') {
+            return redirect()->route('admin.territories.index')->with('status', 'Ya hay una importación de países en curso.');
+        }
+        ImportWorldCountriesJob::dispatch();
+        return redirect()->route('admin.territories.index')->with('status', 'Importación de países encolada. Puede tardar unos minutos.');
     }
 
     public function territoryEdit(Territory $territory)

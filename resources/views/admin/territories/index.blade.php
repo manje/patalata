@@ -10,6 +10,10 @@
                     @csrf
                     <button class="btn btn-ghost btn-sm">Importar España</button>
                 </form>
+                <form method="POST" action="{{ route('admin.territories.import-countries') }}" class="inline" onsubmit="return confirm('¿Importar todos los países del mundo? Se omitirán los que ya existan.')">
+                    @csrf
+                    <button class="btn btn-ghost btn-sm">Importar países</button>
+                </form>
                 <a href="{{ route('admin.territories.create') }}" class="btn btn-primary btn-sm">Nuevo territorio</a>
             </div>
         </div>
@@ -27,6 +31,19 @@
                     @if (!empty($spainImportStatus['counts']))
                         @php $c = $spainImportStatus['counts']; @endphp
                         — {{ $c['countries'] ?? 0 }} país, {{ $c['regions'] ?? 0 }} comunidades, {{ $c['subregions'] ?? 0 }} provincias, {{ $c['cities'] ?? 0 }} municipios
+                    @endif
+                </div>
+            @endif
+            @php
+                $countriesImportStatus = \Illuminate\Support\Facades\Cache::get(\App\Services\Geo\WorldCountriesImporter::STATUS_CACHE_KEY);
+            @endphp
+            @if (is_array($countriesImportStatus))
+                <div class="alert mb-4 text-sm {{ ($countriesImportStatus['status'] ?? '') === 'error' ? 'alert-error' : 'alert-info' }}">
+                    <strong>Importación países:</strong> {{ $countriesImportStatus['status'] ?? '' }}
+                    @if (!empty($countriesImportStatus['message'])) — {{ $countriesImportStatus['message'] }} @endif
+                    @if (!empty($countriesImportStatus['counts']))
+                        @php $c2 = $countriesImportStatus['counts']; @endphp
+                        — {{ $c2['created'] ?? 0 }} nuevos, {{ $c2['skipped'] ?? 0 }} omitidos, {{ $c2['duplicates'] ?? 0 }} duplicados
                     @endif
                 </div>
             @endif
