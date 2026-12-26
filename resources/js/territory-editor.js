@@ -1,12 +1,32 @@
 import L from 'leaflet';
 
 document.addEventListener('DOMContentLoaded', function () {
+    const nameInput = document.getElementById('name');
+    const slugInput = document.getElementById('slug');
+    if (nameInput && slugInput) {
+        let slugEdited = slugInput.value.trim() !== '';
+        const slugify = (value) => value
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, '-')
+            .replace(/^-+|-+$/g, '');
+        nameInput.addEventListener('input', function () {
+            if (!slugEdited) slugInput.value = slugify(nameInput.value);
+        });
+        slugInput.addEventListener('input', function () {
+            slugEdited = slugInput.value.trim() !== '';
+        });
+    }
+
     const mapEl = document.getElementById('territory-map');
     if (!mapEl) return;
 
     const latInput = document.getElementById('centroid_lat');
     const lngInput = document.getElementById('centroid_lng');
     const radiusInput = document.getElementById('radius_km');
+    const radiusSlider = document.getElementById('territory-radius-slider');
+    const radiusValueLabel = document.getElementById('territory-radius-value');
     const geometryInput = document.getElementById('geometry');
     const circleBtn = document.getElementById('territory-draw-circle');
     const polygonBtn = document.getElementById('territory-draw-polygon');
@@ -20,6 +40,13 @@ document.addEventListener('DOMContentLoaded', function () {
     let polygonPoints = [];
     let polyline = null;
     let vertexLayers = [];
+
+    const markerIcon = L.divIcon({
+        className: 'territory-marker',
+        html: '<span style="display:block;width:14px;height:14px;border-radius:50%;background:#4f46e5;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.5);"></span>',
+        iconSize: [18, 18],
+        iconAnchor: [9, 9]
+    });
 
     const latValue = parseFloat(latInput?.value);
     const lngValue = parseFloat(lngInput?.value);
@@ -57,6 +84,13 @@ document.addEventListener('DOMContentLoaded', function () {
         } catch (e) {}
     }
 
+    function syncRadiusValue() {
+        if (!radiusSlider) return;
+        if (radiusInput) radiusInput.value = radiusSlider.value;
+        if (radiusValueLabel) radiusValueLabel.textContent = radiusSlider.value;
+        updateCircle();
+    }
+
     function updateCircle() {
         if (circle) {
             map.removeLayer(circle);
@@ -76,7 +110,7 @@ document.addEventListener('DOMContentLoaded', function () {
     function setMarker(lat, lng, updateFields = true) {
         if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
         if (!marker) {
-            marker = L.marker([lat, lng], { draggable: true }).addTo(map);
+            marker = L.marker([lat, lng], { draggable: true, icon: markerIcon }).addTo(map);
             marker.on('dragend', function () {
                 const p = marker.getLatLng();
                 setMarker(p.lat, p.lng);
@@ -154,7 +188,6 @@ document.addEventListener('DOMContentLoaded', function () {
         if (circle) { map.removeLayer(circle); circle = null; }
         if (geometryLayer) { map.removeLayer(geometryLayer); geometryLayer = null; }
         if (geometryInput) geometryInput.value = '';
-        if (radiusInput) radiusInput.value = '';
     });
     if (finishBtn) finishBtn.addEventListener('click', finishPolygon);
     if (clearBtn) clearBtn.addEventListener('click', function () {
@@ -165,11 +198,10 @@ document.addEventListener('DOMContentLoaded', function () {
         if (geometryLayer) { map.removeLayer(geometryLayer); geometryLayer = null; }
         if (latInput) latInput.value = '';
         if (lngInput) lngInput.value = '';
-        if (radiusInput) radiusInput.value = '';
         if (geometryInput) geometryInput.value = '';
     });
 
-    if (radiusInput) radiusInput.addEventListener('input', updateCircle);
+    if (radiusSlider) radiusSlider.addEventListener('input', syncRadiusValue);
     if (latInput) latInput.addEventListener('change', function () {
         const lat = parseFloat(latInput.value), lng = parseFloat(lngInput?.value);
         if (Number.isFinite(lat) && Number.isFinite(lng)) setMarker(lat, lng, false);
@@ -178,6 +210,14 @@ document.addEventListener('DOMContentLoaded', function () {
         const lat = parseFloat(latInput?.value), lng = parseFloat(lngInput.value);
         if (Number.isFinite(lat) && Number.isFinite(lng)) setMarker(lat, lng, false);
     });
+
+    if (radiusSlider) {
+        if (radiusInput && radiusInput.value && radiusSlider.value !== radiusInput.value) {
+            radiusSlider.value = Math.min(Number(radiusSlider.max), Math.max(1, Math.round(Number(radiusInput.value))));
+        }
+        if (radiusValueLabel) radiusValueLabel.textContent = radiusSlider.value;
+        if (radiusInput) radiusInput.value = radiusSlider.value;
+    }
 
     if (hasInitialCenter) setMarker(latValue, lngValue, false);
     const existingGeometry = parseGeometry();

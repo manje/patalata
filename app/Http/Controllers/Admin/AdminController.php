@@ -42,7 +42,8 @@ class AdminController extends Controller
         $this->autorizarAdmin();
         $territory = new Territory();
         $territories = Territory::orderBy('name')->get();
-        return view('admin.territories.create', compact('territory', 'territories'));
+        $countries = $this->countryOptions();
+        return view('admin.territories.create', compact('territory', 'territories', 'countries'));
     }
 
     public function territoryStore(Request $request)
@@ -57,7 +58,8 @@ class AdminController extends Controller
     {
         $this->autorizarAdmin();
         $territories = Territory::where('id', '!=', $territory->id)->orderBy('name')->get();
-        return view('admin.territories.edit', compact('territory', 'territories'));
+        $countries = $this->countryOptions();
+        return view('admin.territories.edit', compact('territory', 'territories', 'countries'));
     }
 
     public function territoryUpdate(Request $request, Territory $territory)
@@ -87,7 +89,7 @@ class AdminController extends Controller
 
         $validator = Validator::make($request->all(), [
             'name' => 'required|string|max:255',
-            'slug' => ['nullable', 'string', 'max:255', 'alpha_dash', Rule::unique('territories', 'slug')->ignore($territory?->id)],
+            'slug' => ['required', 'string', 'max:255', 'alpha_dash', Rule::unique('territories', 'slug')->ignore($territory?->id)],
             'kind' => ['required', Rule::in($allowedKinds)],
             'parent_id' => 'nullable|exists:territories,id',
             'geoname_id' => ['nullable', 'integer', 'min:1', Rule::unique('territories', 'geoname_id')->ignore($territory?->id)],
@@ -144,6 +146,19 @@ class AdminController extends Controller
         if (empty($data['parent_id'])) $data['parent_id'] = null;
         if (empty($data['radius_km'])) $data['radius_km'] = null;
         return $data;
+    }
+
+    private function countryOptions(): array
+    {
+        $countries = config('countries', []);
+        if (!is_array($countries) || empty($countries)) {
+            $path = config_path('countries.php');
+            if (is_file($path)) {
+                $loaded = require $path;
+                if (is_array($loaded)) $countries = $loaded;
+            }
+        }
+        return is_array($countries) ? $countries : [];
     }
 
     public function blocks()
