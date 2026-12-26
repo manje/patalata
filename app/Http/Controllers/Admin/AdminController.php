@@ -139,6 +139,11 @@ class AdminController extends Controller
                 'geometry' => 'Debe indicar un polígono GeoJSON válido o un círculo con latitud, longitud y radio mayor que 0.',
             ]);
         }
+        if ($hasPolygon && $hasCircle) {
+            throw ValidationException::withMessages([
+                'geometry' => 'Elige una única ubicación: un polígono o un círculo, no ambos.',
+            ]);
+        }
 
         $data['bbox'] = $hasPolygon ? Territory::bboxFromGeometry($geometry) : null;
         if (empty($data['location_source'])) $data['location_source'] = 'manual';

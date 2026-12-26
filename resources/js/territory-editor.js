@@ -27,6 +27,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const radiusInput = document.getElementById('radius_km');
     const radiusSlider = document.getElementById('territory-radius-slider');
     const radiusValueLabel = document.getElementById('territory-radius-value');
+    const radiusControl = document.getElementById('territory-radius-control');
     const geometryInput = document.getElementById('geometry');
     const circleBtn = document.getElementById('territory-draw-circle');
     const polygonBtn = document.getElementById('territory-draw-polygon');
@@ -84,11 +85,27 @@ document.addEventListener('DOMContentLoaded', function () {
         } catch (e) {}
     }
 
-    function syncRadiusValue() {
-        if (!radiusSlider) return;
-        if (radiusInput) radiusInput.value = radiusSlider.value;
-        if (radiusValueLabel) radiusValueLabel.textContent = radiusSlider.value;
-        updateCircle();
+    function clearPolygonLayer() {
+        if (geometryLayer) {
+            map.removeLayer(geometryLayer);
+            geometryLayer = null;
+        }
+        if (geometryInput) geometryInput.value = '';
+        clearTemporaryPolygon();
+    }
+
+    function clearCircleLayer() {
+        if (marker) {
+            map.removeLayer(marker);
+            marker = null;
+        }
+        if (circle) {
+            map.removeLayer(circle);
+            circle = null;
+        }
+        if (latInput) latInput.value = '';
+        if (lngInput) lngInput.value = '';
+        if (radiusInput) radiusInput.value = '';
     }
 
     function updateCircle() {
@@ -151,6 +168,35 @@ document.addEventListener('DOMContentLoaded', function () {
         redrawTemporaryPolygon();
     }
 
+    function applyModeUI() {
+        if (radiusControl) radiusControl.style.display = mode === 'circle' ? 'flex' : 'none';
+        if (circleBtn) {
+            circleBtn.classList.toggle('btn-primary', mode === 'circle');
+            circleBtn.classList.toggle('btn-ghost', mode !== 'circle');
+        }
+        if (polygonBtn) {
+            polygonBtn.classList.toggle('btn-primary', mode === 'polygon');
+            polygonBtn.classList.toggle('btn-ghost', mode !== 'polygon');
+        }
+        if (finishBtn) finishBtn.classList.toggle('hidden', mode !== 'polygon');
+    }
+
+    function switchToCircle() {
+        clearPolygonLayer();
+        mode = 'circle';
+        applyModeUI();
+        if (radiusInput && radiusInput.value === '' && radiusSlider) {
+            radiusInput.value = radiusSlider.value;
+        }
+    }
+
+    function switchToPolygon() {
+        clearCircleLayer();
+        clearPolygonLayer();
+        mode = 'polygon';
+        applyModeUI();
+    }
+
     function finishPolygon() {
         if (polygonPoints.length < 3) return;
         const ring = polygonPoints.map(p => [Number(p[1].toFixed(7)), Number(p[0].toFixed(7))]);
@@ -158,50 +204,44 @@ document.addEventListener('DOMContentLoaded', function () {
         const last = ring[ring.length - 1];
         if (first[0] !== last[0] || first[1] !== last[1]) ring.push([first[0], first[1]]);
         const geometry = { type: 'Polygon', coordinates: [ring] };
+        clearCircleLayer();
         if (geometryInput) geometryInput.value = JSON.stringify(geometry);
         renderGeometry(geometry);
-
-        const lat = polygonPoints.reduce((sum, p) => sum + p[0], 0) / polygonPoints.length;
-        const lng = polygonPoints.reduce((sum, p) => sum + p[1], 0) / polygonPoints.length;
-        setMarker(lat, lng);
         clearTemporaryPolygon();
-        mode = 'circle';
+        mode = 'polygon';
+        applyModeUI();
     }
 
     map.on('click', function (e) {
         if (mode === 'polygon') {
             addPolygonPoint(e.latlng);
         } else {
+            if (geometryInput && geometryInput.value.trim() !== '') {
+                clearPolygonLayer();
+            }
+            if (radiusInput && radiusInput.value === '' && radiusSlider) {
+                radiusInput.value = radiusSlider.value;
+            }
             setMarker(e.latlng.lat, e.latlng.lng);
         }
     });
 
-    if (circleBtn) circleBtn.addEventListener('click', function () {
-        mode = 'circle';
-        clearTemporaryPolygon();
-    });
-    if (polygonBtn) polygonBtn.addEventListener('click', function () {
-        mode = 'polygon';
-        clearTemporaryPolygon();
-        if (marker) map.removeLayer(marker);
-        marker = null;
-        if (circle) { map.removeLayer(circle); circle = null; }
-        if (geometryLayer) { map.removeLayer(geometryLayer); geometryLayer = null; }
-        if (geometryInput) geometryInput.value = '';
-    });
+    if (circleBtn) circleBtn.addEventListener('click', switchToCircle);
+    if (polygonBtn) polygonBtn.addEventListener('click', switchToPolygon);
     if (finishBtn) finishBtn.addEventListener('click', finishPolygon);
     if (clearBtn) clearBtn.addEventListener('click', function () {
-        mode = 'circle';
+        clearPolygonLayer();
+        clearCircleLayer();
         clearTemporaryPolygon();
-        if (marker) { map.removeLayer(marker); marker = null; }
-        if (circle) { map.removeLayer(circle); circle = null; }
-        if (geometryLayer) { map.removeLayer(geometryLayer); geometryLayer = null; }
-        if (latInput) latInput.value = '';
-        if (lngInput) lngInput.value = '';
-        if (geometryInput) geometryInput.value = '';
+        mode = 'circle';
+        applyModeUI();
     });
 
-    if (radiusSlider) radiusSlider.addEventListener('input', syncRadiusValue);
+    if (radiusSlider) radiusSlider.addEventListener('input', function () {
+        if (radiusInput) radiusInput.value = radiusSlider.value;
+        if (radiusValueLabel) radiusValueLabel.textContent = radiusSlider.value;
+        if (mode === 'circle') updateCircle();
+    });
     if (latInput) latInput.addEventListener('change', function () {
         const lat = parseFloat(latInput.value), lng = parseFloat(lngInput?.value);
         if (Number.isFinite(lat) && Number.isFinite(lng)) setMarker(lat, lng, false);
@@ -216,10 +256,21 @@ document.addEventListener('DOMContentLoaded', function () {
             radiusSlider.value = Math.min(Number(radiusSlider.max), Math.max(1, Math.round(Number(radiusInput.value))));
         }
         if (radiusValueLabel) radiusValueLabel.textContent = radiusSlider.value;
-        if (radiusInput) radiusInput.value = radiusSlider.value;
     }
 
-    if (hasInitialCenter) setMarker(latValue, lngValue, false);
     const existingGeometry = parseGeometry();
-    if (existingGeometry) renderGeometry(existingGeometry);
+    if (existingGeometry) {
+        mode = 'polygon';
+        applyModeUI();
+        clearCircleLayer();
+        renderGeometry(existingGeometry);
+    } else {
+        mode = 'circle';
+        applyModeUI();
+        if (hasInitialCenter) setMarker(latValue, lngValue, false);
+        if (radiusSlider) {
+            if (radiusInput && radiusInput.value === '') radiusInput.value = radiusSlider.value;
+            if (radiusValueLabel) radiusValueLabel.textContent = radiusSlider.value;
+        }
+    }
 });

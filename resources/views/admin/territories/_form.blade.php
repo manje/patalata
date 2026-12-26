@@ -71,13 +71,13 @@
 
     <div class="border-t pt-4">
         <label class="block text-sm font-medium text-gray-700">Ubicación en el mapa</label>
-        <p class="mt-1 text-xs text-gray-500">Marca un punto en el mapa y ajusta el radio, o dibuja un polígono. No hace falta escribir coordenadas.</p>
+        <p class="mt-1 text-xs text-gray-500">Elige una única ubicación: un círculo (punto + radio) o un polígono. No hace falta escribir coordenadas.</p>
         <div class="mt-3 flex flex-wrap items-center gap-2">
-            <button type="button" id="territory-draw-circle" class="btn btn-ghost btn-sm">Marcar punto y círculo</button>
-            <button type="button" id="territory-draw-polygon" class="btn btn-ghost btn-sm">Dibujar polígono</button>
+            <button type="button" id="territory-draw-circle" class="btn btn-ghost btn-sm">Círculo (punto + radio)</button>
+            <button type="button" id="territory-draw-polygon" class="btn btn-ghost btn-sm">Polígono</button>
             <button type="button" id="territory-finish-polygon" class="btn btn-primary btn-sm" disabled>Terminar polígono</button>
-            <button type="button" id="territory-clear-geometry" class="btn btn-error btn-sm">Limpiar ubicación</button>
-            <label class="ml-auto flex items-center gap-2 text-sm text-gray-600">
+            <button type="button" id="territory-clear-geometry" class="btn btn-error btn-sm">Borrar ubicación</button>
+            <label id="territory-radius-control" class="ml-auto flex items-center gap-2 text-sm text-gray-600">
                 Radio: <strong id="territory-radius-value">{{ $radiusValue }}</strong> km
                 <input type="range" id="territory-radius-slider" min="1" max="{{ max(1000, $radiusValue) }}" step="1" value="{{ $radiusValue }}" class="align-middle" />
             </label>
